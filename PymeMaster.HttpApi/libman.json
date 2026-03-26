@@ -1,0 +1,35 @@
+{
+  "version": "3.0",
+  "defaultProvider": "cdnjs",
+  "libraries": [
+    {
+      "library": "bootstrap@5.3.2",
+      "destination": "wwwroot/lib/bootstrap",
+      "files": [
+        "css/bootstrap.min.css",
+        "js/bootstrap.bundle.min.js"
+      ]
+    },
+    {
+      "library": "sweetalert2@11.7.32",
+      "destination": "wwwroot/lib/sweetalert2",
+      "files": [
+        "sweetalert2.all.min.js"
+      ]
+    },
+    {
+      "library": "Chart.js@4.4.0",
+      "destination": "wwwroot/lib/chartjs",
+      "files": [
+        "chart.umd.js"
+      ]
+    },
+    {
+        "library": "jspdf@2.5.1",
+        "destination": "wwwroot/lib/jspdf",
+        "files": [
+          "jspdf.umd.min.js"
+        ]
+      }
+  ]
+}

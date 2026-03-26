@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="PymeMaster.Application/PymeMaster.Application.csproj" />
+  <Project Path="PymeMaster.Domain/PymeMaster.Domain.csproj" />
+  <Project Path="PymeMaster.HttpApi/PymeMaster.HttpApi.csproj" />
+  <Project Path="PymeMaster.Infrastructure/PymeMaster.Infrastructure.csproj" />
+</Solution>

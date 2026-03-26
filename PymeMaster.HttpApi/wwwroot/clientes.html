@@ -1,0 +1,274 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PymeMaster - CRM Clientes</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <style>
+        body {
+            background-color: #121212;
+            color: white;
+            font-family: 'Segoe UI', sans-serif;
+        }
+
+        .sidebar {
+            background-color: #1e1e1e;
+            height: 100vh;
+            border-right: 1px solid #333;
+            position: fixed;
+            width: 16.6%;
+        }
+
+        .main-content {
+            margin-left: 17%;
+        }
+
+        .nav-link {
+            color: #ccc;
+            transition: 0.3s;
+        }
+
+            .nav-link:hover, .nav-link.active {
+                color: white;
+                background-color: #0d6efd;
+            }
+
+        .card {
+            border-radius: 10px;
+            background-color: #1e1e1e;
+            border: 1px solid #333;
+        }
+
+        .table {
+            color: white;
+        }
+
+        .table-dark {
+            --bs-table-bg: #1a1a1a;
+        }
+
+        .modal-content {
+            background-color: #1a1a1a !important;
+            border: 1px solid #0d6efd;
+        }
+
+        .form-control {
+            background-color: #2b2b2b !important;
+            color: white !important;
+            border: 1px solid #444 !important;
+        }
+
+        label {
+            color: #ffffff !important;
+            font-weight: 700 !important;
+            margin-top: 10px;
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid">
+        <div class="row">
+            <nav class="col-md-2 sidebar p-3 d-none d-md-block">
+                <div class="text-center mb-4">
+                    <h4 class="fw-bold text-info">GOD FIRST</h4>
+                    <small class="text-white-50">SISTEMA CRM</small>
+                </div>
+                <ul class="nav flex-column">
+                    <li class="nav-item">
+                        <a class="nav-link text-white mb-2 rounded" href="dashboard.html">📊 Dashboard</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link text-white mb-2 rounded" href="ventas.html">🛒 Nueva Venta</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link active bg-primary text-white mb-2 rounded" href="#">👥 Clientes (CRM)</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link text-white mb-2 rounded" href="dashboard.html">📦 Inventario</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link text-white mb-2 rounded" href="dashboard.html">⚠️ Stock Crítico</a>
+                    </li>
+                    <li class="nav-item"><hr class="border-secondary"></li>
+                    <li class="nav-item">
+                        <a class="nav-link text-danger" href="#" onclick="logout()">🚪 Cerrar Sesión</a>
+                    </li>
+                </ul>
+                <div class="position-absolute bottom-0 start-0 w-100 p-3 border-top border-secondary bg-dark">
+                    <div class="d-flex align-items-center">
+                        <div class="bg-info rounded-circle me-2" style="width: 10px; height: 10px;"></div>
+                        <span class="small text-white-50" id="nombreUsuarioCRM">Admin: ...</span>
+                    </div>
+                </div>
+            </nav>
+
+            <main class="col-md-10 main-content p-4">
+                <div class="d-flex justify-content-between align-items-center pb-3 mb-4 border-bottom border-secondary">
+                    <div>
+                        <h1 class="h2">Base de Clientes</h1>
+                        <p class="text-white-50 mb-0">Gestión centralizada de relaciones (CRM)</p>
+                    </div>
+                    <button class="btn btn-success px-4 shadow" onclick="abrirModalCliente()">
+                        ✨ + Nuevo Cliente
+                    </button>
+                </div>
+
+                <div class="card border-0 shadow-sm">
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-dark table-hover mb-0">
+                                <thead>
+                                    <tr class="text-info">
+                                        <th>#</th>
+                                        <th>Documento</th>
+                                        <th>Nombre / Razón Social</th>
+                                        <th>Dirección</th>
+                                        <th>Email</th>
+                                        <th class="text-center">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tablaClientesBody">
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalCliente" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content bg-dark border-info shadow-lg">
+                <div class="modal-header border-secondary">
+                    <h5 class="modal-title text-info">👤 Gestión de Cliente</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="formCliente">
+                        <div class="mb-3">
+                            <label class="form-label text-white-50 small">DOCUMENTO (RUC/DNI)</label>
+                            <input type="text" id="cDocumento" class="form-control bg-dark text-white border-secondary" placeholder="Ingrese número..." required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label text-white-50 small">NOMBRE O RAZÓN SOCIAL</label>
+                            <input type="text" id="cNombre" class="form-control bg-dark text-white border-secondary" placeholder="Ej: Juan Perez / Corp SAC" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label text-white-50 small">DIRECCIÓN FÍSICA</label>
+                            <input type="text" id="cDireccion" class="form-control bg-dark text-white border-secondary" placeholder="Dirección completa...">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label text-white-50 small">EMAIL DE CONTACTO</label>
+                            <input type="email" id="cEmail" class="form-control bg-dark text-white border-secondary" placeholder="ejemplo@correo.com">
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer border-secondary bg-dark">
+                    <button type="button" class="btn btn-outline-light" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-primary px-5" onclick="guardarCliente()">
+                        💾 Guardar Cambios
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/auth-global.js"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        let modalClienteObj, clienteEditId = null;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const elModal = document.getElementById('modalCliente');
+            if (elModal) modalClienteObj = new bootstrap.Modal(elModal);
+            cargarClientes();
+        });
+
+        async function cargarClientes() {
+            try {
+                const res = await fetch('https://localhost:7264/api/Customers', { credentials: 'include' });
+                if (res.ok) {
+                    const data = await res.json();
+                    const tbody = document.getElementById('tablaClientesBody');
+                    tbody.innerHTML = data.map((c, i) => `
+                                <tr>
+                                    <td>${i + 1}</td>
+                                    <td class="fw-bold">${c.documento}</td>
+                                    <td class="text-white">${c.nombreRazonSocial}</td>
+                                    <td class="text-white-50 small">${c.direccion || '---'}</td>
+                                    <td class="text-white-50">${c.email || '---'}</td>
+                                    <td class="text-center">
+                                        <button class="btn btn-sm btn-outline-info me-1" onclick="prepararEdicionCliente('${c.id}')">✏️</button>
+                                        <button class="btn btn-sm btn-outline-danger" onclick="eliminarCliente('${c.id}')">🗑️</button>
+                                    </td>
+                                </tr>`).join('');
+                }
+            } catch (e) { console.error("Error CRM List:", e); }
+        }
+
+        function abrirModalCliente() {
+            clienteEditId = null;
+            document.getElementById('formCliente').reset();
+            document.getElementById('cDocumento').readOnly = false; // Permitir editar doc en nuevo
+            modalClienteObj.show();
+        }
+
+        async function prepararEdicionCliente(id) {
+            try {
+                const res = await fetch(`https://localhost:7264/api/Customers/${id}`, { credentials: 'include' });
+                if (res.ok) {
+                    const c = await res.json();
+                    clienteEditId = c.id;
+                    document.getElementById('cDocumento').value = c.documento;
+                    document.getElementById('cDocumento').readOnly = true; // No editar doc en edición
+                    document.getElementById('cNombre').value = c.nombreRazonSocial;
+                    document.getElementById('cDireccion').value = c.direccion;
+                    document.getElementById('cEmail').value = c.email;
+                    modalClienteObj.show();
+                }
+            } catch (e) { console.error(e); }
+        }
+
+        async function guardarCliente() {
+            const data = {
+                documento: document.getElementById('cDocumento').value,
+                nombreRazonSocial: document.getElementById('cNombre').value,
+                direccion: document.getElementById('cDireccion').value,
+                email: document.getElementById('cEmail').value
+            };
+            if (clienteEditId) data.id = clienteEditId;
+
+            const method = clienteEditId ? 'PUT' : 'POST';
+            const url = clienteEditId ? `https://localhost:7264/api/Customers/${clienteEditId}` : 'https://localhost:7264/api/Customers';
+
+            const res = await fetch(url, {
+                method: method,
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data),
+                credentials: 'include'
+            });
+
+            if (res.ok) {
+                modalClienteObj.hide();
+                cargarClientes();
+                Swal.fire({ icon: 'success', title: 'Cliente Actualizado', background: '#1e1e1e', color: '#fff' });
+            }
+        }
+
+        async function eliminarCliente(id) {
+            const r = await Swal.fire({ title: '¿Eliminar Cliente?', text: "Se perderá el historial asociado a este cliente.", icon: 'warning', showCancelButton: true, background: '#1e1e1e', color: '#fff' });
+            if (r.isConfirmed) {
+                const res = await fetch(`https://localhost:7264/api/Customers/${id}`, { method: 'DELETE', credentials: 'include' });
+                if (res.ok) { cargarClientes(); Swal.fire({ title: 'Eliminado', icon: 'success', background: '#1e1e1e', color: '#fff' }); }
+            }
+        }
+
+        function logout() { window.location.href = 'login.html'; }
+    </script>
+</body>
+</html>
