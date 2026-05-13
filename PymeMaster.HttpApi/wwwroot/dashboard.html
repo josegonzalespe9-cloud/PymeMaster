@@ -155,6 +155,53 @@
                 transform: translateY(0);
             }
         }
+
+        /* 7. ESTILIZACIÓN DEL LOGO (SOLUCIÓN RADICAL) */
+        .logo-container-pro {
+            display: block !important;
+            width: 80px !important; /* Tamaño fijo en el sidebar */
+            height: 80px !important;
+            margin: 10px auto !important;
+            border-radius: 50% !important;
+            border: 2px solid #00d4ff !important;
+            box-shadow: 0 0 15px rgba(0, 212, 255, 0.5);
+            overflow: hidden !important; /* ESTO ES LO QUE CORTA EL LOGO GIGANTE */
+            background-color: #1a1a1a;
+            position: relative;
+        }
+
+        .logo-image-pro {
+            width: 100% !important;
+            height: 100% !important;
+            object-fit: cover !important; /* Escala y corta automáticamente */
+            display: block !important;
+        }
+
+        /* Evitamos que el texto de la empresa se pegue */
+        #sidebarEmpresaNombre {
+            font-size: 0.8rem !important;
+            margin-top: 5px;
+            text-align: center;
+            width: 100%;
+            display: block;
+        }
+        /* Limita el historial a un tamaño cómodo con scroll interno */
+        #section-dashboard .table-responsive {
+            max-height: 380px;
+            overflow-y: auto;
+            border-radius: 8px;
+            border: 1px solid #333;
+        }
+
+        /* Scrollbar estilo Dark para que combine con GOD FIRST */
+        #section-dashboard .table-responsive::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        #section-dashboard .table-responsive::-webkit-scrollbar-thumb {
+            background: #00d4ff;
+            border-radius: 10px;
+        }
     </style>
 </head>
 <body>
@@ -162,12 +209,15 @@
     <div class="container-fluid">
         <div class="row">
             <nav class="col-md-2 sidebar p-3 d-none d-md-block">
-                <div class="text-center mb-4">
-                    <div class="logo-container-pro" style="width: 80px; height: 80px;">
-                        <img id="imgLogoSidebar" src="assets/img/logo-godfirst.png" class="logo-image-pro" alt="Logo">
+                <div class="text-center w-100">
+                    <div class="logo-container-pro">
+                        <img id="imgLogoSidebar" src="assets/img/logo-godfirst.png"
+                             class="logo-image-pro" alt="Logo">
                     </div>
-                    <h4 id="sidebarEmpresaNombre" class="fw-bold text-info">GOD FIRST</h4>
+                    <h5 id="sidebarEmpresaNombre" class="fw-bold text-info small">GOD FIRST</h5>
                 </div>
+
+                <hr class="border-secondary">
 
                 <ul class="nav flex-column">
                     <li class="nav-item"><a class="nav-link active mb-2 rounded" href="#" onclick="mostrarSeccion('dashboard')">📊 Dashboard</a></li>
@@ -182,7 +232,7 @@
             <main class="col-md-10 main-content p-4">
                 <div class="d-flex justify-content-between align-items-center pt-3 pb-2 mb-3 border-bottom border-secondary">
                     <div>
-                        <h1 class="h2">Bienvenido, <span id="nombreUsuario" class="text-info">...</span></h1>
+                        <h1 class="h2">HOLA, <span id="nombreUsuario" class="text-info">...</span></h1>
                         <p class="text-white-50">Empresa: <span id="nombreEmpresa">...</span></p>
                     </div>
                     <span id="statusRealTime" class="badge bg-secondary p-2">Conectando...</span>
@@ -263,7 +313,7 @@
                     </div>
                 </div>
 
-                <div id="section-inventario" class="seccion-modulo" style="display:none;">
+                <div id="section-inventario" class="seccion-modulo d-none">
                     <div class="card mt-4 mb-5 shadow">
                         <div class="card-header d-flex justify-content-between align-items-center bg-dark border-secondary">
                             <h5 class="mb-0 text-info">📦 Gestión de Stock</h5>
@@ -290,7 +340,7 @@
         </div>
     </div>
 
-    <div class="modal fade" id="modalProducto" tabindex="-1" aria-labelledby="modalProductoLabel" aria-hidden="true">
+    <div class="modal fade" id="modalProducto" tabindex="-1" aria-labelledby="modalProductoLabel">
         <div class="modal-dialog">
             <div class="modal-content bg-dark text-white border-info">
                 <div class="modal-header border-secondary">
@@ -331,7 +381,7 @@
                 </div>
                 <div class="modal-footer border-secondary">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="button" class="btn btn-info" onclick="guardarProducto()">💾 Guardar Producto</button>
+                    <button type="button" id="btnGuardarProducto" class="btn btn-info" onclick="guardarProducto()">💾 Guardar Producto</button>
                 </div>
             </div>
         </div>
@@ -345,447 +395,565 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 
     <script>
-        // --- VARIABLES GLOBALES ---
+
+
+        // Configuración Global de la API
+        const API_BASE_URL = 'https://localhost:7264/api';
+        // --- VARIABLES GLOBALES ---Instancias de UI y Gráficos
         let miModal;
-        let editandoId = null;
         let ventasChart = null;
         let rentabilidadChart = null;
+        // 1.3 Estado de la Aplicación
+        let editandoId = null;
+        //------------------------------------------------//
 
-        // --- 1. INICIALIZACIÓN ---
-        document.addEventListener('DOMContentLoaded', async () => {
-            // 1. Inicialización de UI (Modal)
-            const modalElement = document.getElementById('modalProducto');
-            if (modalElement) {
-                miModal = new bootstrap.Modal(modalElement, {
-                    backdrop: 'static',
-                    keyboard: false
-                });
 
-                // Parche para el error de aria-hidden (Foco)
-                modalElement.addEventListener('hidden.bs.modal', () => {
-                    if (document.activeElement instanceof HTMLElement) {
-                        document.activeElement.blur();
-                    }
-                });
-            }
-
-            // 2. Verificación Visual de Recursos (La solución a tus imágenes)
-            verificarImagenesAssets();
-
-            // 3. Carga de datos con manejo de errores Robusto
-            try {
-                await probarConexion();
-                aplicarSeguridadPorRol();
-
-                // Ejecutamos las tablas (Prioridad 1)
-                await Promise.all([
-                    cargarProductos(),
-                    cargarHistorial()
-                ]);
-
-                // Ejecutamos métricas y gráficos (Prioridad 2 - No bloquean)
-                cargarResumenVentas();
-                cargarGrafico();
-                cargarGraficoRentabilidad();
-                cargarTopProductos();
-
-            } catch (error) {
-                console.error("⚠️ Error crítico en la carga del Dashboard:", error);
-                Swal.fire("Aviso", "Algunos módulos no cargaron correctamente. Revisa la conexión.", "warning");
+        // Configuración Global de SweetAlert2 (Modo Oscuro)
+        const SwalCustom = Swal.mixin({
+            background: '#1e1e1e',
+            color: '#fff',
+            confirmButtonColor: '#0dcaf0', // Color cian de Bootstrap (info)
+            cancelButtonColor: '#6c757d',
+            customClass: {
+                popup: 'border border-secondary'
             }
         });
+        // Reemplazo global para no cambiar todo tu código:
+        window.Swal = SwalCustom;
 
-        // FUNCIÓN AUXILIAR: Para que dejes de adivinar por qué no salen las fotos
+
+        // Función Maestra para peticiones (reemplaza al fetch común)
+        async function apiFetch(endpoint, options = {}) {
+            // Combinamos las opciones por defecto con las que envíes
+            const defaultOptions = {
+                credentials: 'include',
+                headers: {
+                    'Content-Type': 'application/json'
+                }
+            };
+
+            const finalOptions = { ...defaultOptions, ...options };
+
+            // Si enviamos un objeto en body, lo convertimos a JSON automáticamente
+            if (finalOptions.body && typeof finalOptions.body === 'object') {
+                finalOptions.body = JSON.stringify(finalOptions.body);
+            }
+
+            const response = await fetch(`${API_BASE_URL}${endpoint}`, finalOptions);
+
+            // Si la respuesta no es 2xx, lanzamos error para el catch
+            if (!response.ok) {
+                const errorText = await response.text();
+                throw new Error(errorText || 'Error en la petición');
+            }
+
+            // Retornamos el JSON procesado (o null si es 204 No Content)
+            if (response.status === 204) return null;
+            return await response.json();
+        }
+
+
+        //Funciones de Soporte y Seguridad
+        function mostrarSeccion(nombreSeccion) {
+            // 1. Ocultamos TODAS las secciones de forma agresiva (Clase + Style)
+            document.querySelectorAll('.seccion-modulo').forEach(s => {
+                s.classList.add('d-none'); // Estándar Bootstrap
+                s.style.display = 'none';  // Limpiamos el style="display:none" que tienes en el HTML
+            });
+
+            // 2. Buscamos la sección que queremos mostrar
+            const target = document.getElementById('section-' + nombreSeccion);
+
+            if (target) {
+                // 3. Quitamos el bloqueo y la mostramos
+                target.classList.remove('d-none');
+                target.style.display = 'block'; // Forzamos que se vea
+
+                console.log(`📂 Sección activada: ${nombreSeccion}`);
+
+                // 4. Carga automática de datos según la sección
+                if (nombreSeccion === 'inventario') {
+                    cargarProductos();
+                } else if (nombreSeccion === 'dashboard') {
+                    cargarResumenDashboard();
+                    cargarGrafico();
+                    cargarGraficoRentabilidad();
+                }
+            } else {
+                console.warn(`❌ No se encontró la sección: section-${nombreSeccion}`);
+            }
+
+            // 5. Estilo visual de los botones del menú (Opcional pero recomendado)
+            document.querySelectorAll('.nav-link').forEach(link => {
+                link.classList.remove('active', 'text-info');
+            });
+            if (window.event && window.event.currentTarget) {
+                window.event.currentTarget.classList.add('active', 'text-info');
+            }
+        }// YA ESTA!!!!
+        function aplicarSeguridadPorRol() {
+            // Recuperamos los datos del usuario (Asegúrate de guardarlos al hacer login)
+            const usuarioStr = localStorage.getItem('usuario_data');
+            if (!usuarioStr) return;
+
+            try {
+                const usuario = JSON.parse(usuarioStr);
+
+                if (usuario.rol === "Vendedor") {
+                    // 1. Ocultamos la rentabilidad (Información sensible de dinero real)
+                    const seccionRentabilidad = document.getElementById('seccion-rentabilidad');
+                    if (seccionRentabilidad) seccionRentabilidad.remove();
+
+                    // 2. Ocultamos el acceso a Clientes en el Sidebar
+                    const linkClientes = document.querySelector('a[href*="clientes"]');
+                    if (linkClientes) linkClientes.parentElement.remove();
+
+                    // 3. Restricción de edición en tablas (CSS Dinámico)
+                    const style = document.createElement('style');
+                    style.innerHTML = `
+        .btn-outline-danger, .btn-eliminar { display: none !important; }
+        .btn-editar-costo { display: none !important; }
+    `;
+                    document.head.appendChild(style);
+
+                    console.log("🛡️ Interfaz bloqueada: Rol Vendedor activo.");
+                }
+            } catch (e) {
+                console.error("❌ Error al aplicar seguridad:", e);
+            }
+        }// YA ESTA!!!!
         function verificarImagenesAssets() {
             const imagenes = document.querySelectorAll('img');
             imagenes.forEach(img => {
                 img.onerror = () => {
-                    console.warn(`❌ Error de carga: No se encontró la imagen en ${img.src}`);
-                    // Ponemos un placeholder para que el diseño no se rompa
-                    img.src = "https://via.placeholder.com/150?text=Error+Ruta";
+                    console.warn(`❌ Error: No se encontró la imagen en ${img.src}`);
+                    // Placeholder gris oscuro para mantener el estilo "GOD FIRST"
+                    img.src = "https://placehold.co/150x150/1e1e1e/0dcaf0?text=Sin+Imagen";
+                    img.classList.add('border', 'border-secondary');
                 };
             });
-        }
-        // --- 2. REPORTES ---
-        async function cargarResumenDashboard() {
-            try {
-                const res = await fetch('https://localhost:7264/api/Dashboard/resumen', { credentials: 'include' });
-                if (res.ok) {
-                    const data = await res.json();
-                    document.getElementById('totalVentasDia').textContent = `S/ ${data.totalVentas.toFixed(2)}`;
-                    document.getElementById('gananciaDia').textContent = `S/ ${data.ganancia.toFixed(2)}`;
-                    // Ajusta los IDs según tu HTML
-                }
-            } catch (e) { console.error("Error resumen:", e); }
-        }
-
-        // --- 3. GESTIÓN DE PRODUCTOS ---
-        async function cargarProductos() {
-            try {
-                const res = await fetch('https://localhost:7264/api/Products', { credentials: 'include' });
-                if (res.ok) {
-                    const productos = await res.json();
-                    const tabla = document.getElementById('tablaProductosBody');
-                    if (!tabla) return;
-                    tabla.innerHTML = '';
-
-                    productos.forEach(v => {
-                        tabla.innerHTML += `
-                            <tr>
-                                <td class="text-start text-white fw-bold" style="padding-left: 15px;">${v.nombre}</td>
-                                <td class="text-center text-white">${v.codigoBarras || '---'}</td>
-                                <td class="text-center text-white">S/ ${(v.precioCosto || 0).toFixed(2)}</td>
-                                <td class="text-center text-info fw-bold">S/ ${(v.precioVenta || 0).toFixed(2)}</td>
-                                <td class="text-center text-white fw-bold">${v.stockActual}</td>
-                                <td class="text-center">
-                                    <div class="d-flex justify-content-center gap-2">
-                                        <button class="btn btn-sm btn-outline-info" onclick="prepararEdicion('${v.id}')" title="Editar">✏️</button>
-                                        <button class="btn btn-sm btn-outline-danger" onclick="eliminarProducto('${v.id}')" title="Eliminar">🗑️</button>
-                                    </div>
-                                </td>
-                            </tr>`;
-                    });
-                }
-            } catch (e) { console.error("Error cargando inventario:", e); }
-        }
-
+        }   // YA ESTA!!!!
         function toggleCodigoInput() {
             const chk = document.getElementById('chkAutoCodigo');
             const input = document.getElementById('codigoBarras');
+
             if (chk && input) {
                 if (chk.checked) {
-                    // Genera un código basado en el tiempo actual para que sea único
-                    input.value = "GEN-" + Date.now();
+                    // Genera un código único corto basado en la marca de tiempo (GOD-12345)
+                    const timestamp = Date.now().toString().slice(-6);
+                    input.value = `GF-${timestamp}`;
                     input.readOnly = true;
-                    input.classList.add('bg-secondary');
+                    input.classList.add('bg-dark', 'text-info', 'border-info');
                 } else {
                     input.value = "";
                     input.readOnly = false;
-                    input.classList.remove('bg-secondary');
+                    input.classList.remove('bg-dark', 'text-info', 'border-info');
                 }
             }
-        }
+        }// YA ESTA!!!!
+      
 
-        // --- FUNCIÓN NAVEGACIÓN ---
-        // --- 1. NAVEGACIÓN ENTRE SECCIONES ---
-        function mostrarSeccion(nombreSeccion) {
-            // Ocultar todas las secciones
-            document.querySelectorAll('.seccion-modulo').forEach(s => {
-                s.style.display = 'none';
-                s.classList.remove('activa');
+
+        //Funciones de Negocio (Módulos)
+
+        //Módulo Autenticación:
+        async function probarConexion() {
+            try {
+                // Usamos apiFetch: Maneja automáticamente el GET y las credentials: 'include'
+                const d = await apiFetch('/Auth/profile');
+
+                if (d) {
+                    // Vinculamos con los IDs de tu HTML (Perfil y Empresa)
+                    const elUsuario = document.getElementById('nombreUsuario');
+                    const elEmpresa = document.getElementById('nombreEmpresa');
+
+                    if (elUsuario) elUsuario.innerText = d.usuario || "Usuario";
+                    if (elEmpresa) elEmpresa.innerText = d.empresa || "Mi Empresa";
+
+                    console.log("✅ Conexión verificada para:", d.usuario);
+                }
+            } catch (e) {
+                // Si apiFetch lanza un error (401 o 403), mandamos al login de inmediato
+                console.error("❌ Sesión inválida o expirada:", e.message);
+                window.location.href = 'login.html';
+            }
+        }// YA ESTA!!!!
+        async function logout() {
+            try {
+                await apiFetch('/Auth/logout', { method: 'POST' });
+                window.location.href = 'login.html';
+            } catch (e) {
+                // A veces el logout no devuelve JSON, si falla igual redirigimos
+                window.location.href = 'login.html';
+            }
+        }// YA ESTA PERO FALTA CONFIRMAR
+        async function realizarCierreCaja() {
+            // Obtenemos los datos actuales de la pantalla
+            const total = document.getElementById('totalVentasHoy')?.innerText || "S/ 0.00";
+            const cant = document.getElementById('cantidadVentasHoy')?.innerText || "0";
+
+            const result = await Swal.fire({
+                title: '¿Cerrar Caja de GOD FIRST?',
+                html: `Resumen del turno:<br><b class="text-success">Total: ${total}</b><br>Operaciones: ${cant}`,
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonText: 'Sí, imprimir y salir',
+                confirmButtonColor: '#f1c40f' // Color dorado para el cierre
             });
 
-            // Mostrar la seleccionada
-            const target = document.getElementById('section-' + nombreSeccion);
-            if (target) {
-                target.style.display = 'block';
-                target.classList.add('activa');
-            }
+            if (result.isConfirmed) {
+                // Aquí podrías disparar un reporte final antes del logout
+                await Swal.fire({
+                    title: 'Caja Cerrada',
+                    text: 'Resumen enviado al administrador. Cerrando sesión...',
+                    icon: 'success',
+                    timer: 2000,
+                    showConfirmButton: false
+                });
 
-            // Actualizar estado del menú lateral
-            document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
-            // Usamos event.currentTarget para asegurar que capturamos el clic
-            if (window.event && window.event.currentTarget) {
-                window.event.currentTarget.classList.add('active');
+                setTimeout(() => logout(), 2000);
             }
+        }// YA ESTA!!!!
 
-            // Cargar productos automáticamente si entra a inventario
-            if (nombreSeccion === 'inventario') {
-                cargarProductos();
-            }
-        }
-
-        // --- 2. ABRIR MODAL (Blindado contra error de backdrop) ---
-        // --- NUEVO PRODUCTO ---
+        //Módulo Inventario:
         function abrirModal() {
+            // 🛡️ RESET TOTAL DE ESTADO
             editandoId = null;
+
             const form = document.getElementById('formProducto');
             if (form) form.reset();
 
-            const titulo = document.getElementById('modalProductoLabel');
-            if (titulo) titulo.innerText = "📦 Registrar Nuevo Producto";
-
-            if (miModal) miModal.show();
-        }
-
-        // --- EDITAR PRODUCTO ---
-        async function prepararEdicion(id) {
-            try {
-                const res = await fetch(`https://localhost:7264/api/Products/${id}`, { credentials: 'include' });
-                if (!res.ok) throw new Error("No se pudo obtener el producto");
-
-                const p = await res.json();
-                editandoId = id;
-
-                // Cambiamos el título ANTES de mostrarlo
-                const titulo = document.getElementById('modalProductoLabel');
-                if (titulo) titulo.innerText = "✏️ Editando: " + p.nombre;
-
-                // ASIGNACIÓN SEGURA: Verificamos elemento por elemento
-                const asignar = (idEl, valor) => {
-                    const el = document.getElementById(idEl);
-                    if (el) el.value = valor || '';
-                    else console.warn(`⚠️ No se encontró el input con ID: ${idEl}`);
-                };
-
-                asignar('nombre', p.nombre);
-                asignar('codigoBarras', p.codigoBarras);
-                asignar('precioCosto', p.precioCosto);
-                asignar('precioVenta', p.precioVenta);
-                asignar('stockActual', p.stockActual);
-
-                // Mostramos el modal que ya fue inicializado en el DOMContentLoaded
-                if (miModal) miModal.show();
-
-            } catch (e) {
-                console.error("❌ Error en prepararEdicion:", e);
-                Swal.fire('Error', 'Hubo un problema al cargar los datos', 'error');
+            // Resetear el switch de código automático si existe
+            const chk = document.getElementById('chkAutoCodigo');
+            if (chk) {
+                chk.checked = false;
+                toggleCodigoInput(); // Llama a la lógica para desbloquear el input
             }
-        }
 
-        async function guardarProducto() {
+            // Actualizar textos visuales del Modal para "Modo Registro"
+            const titulo = document.getElementById('modalProductoLabel');
+            const btn = document.getElementById('btnGuardarProducto');
+
+            if (titulo) titulo.innerText = "📦 Registrar Nuevo Producto";
+            if (btn) btn.innerText = "💾 Guardar Producto";
+
+            // Mostrar el modal (Instancia miModal inicializada globalmente)
+            if (miModal) miModal.show();
+        }// YA ESTA!!!!
+        async function cargarProductos() {
             try {
-                console.log("🚀 Intentando guardar producto...");
+                const productos = await apiFetch('/Products');
+                const tabla = document.getElementById('tablaProductosBody');
+                if (!tabla) return;
+                tabla.innerHTML = '';
 
-                // Usamos una pequeña función auxiliar para no repetir código y evitar el error de 'null'
-                const getVal = (id) => {
-                    const el = document.getElementById(id);
-                    return el ? el.value : null;
-                };
+                productos.forEach(v => {
+                    // Usamos minúsculas tal como sale en tu consola
+                    const id = v.id;
+                    const nombre = v.nombre || '---';
+                    const codigo = v.codigoBarras || '---';
+                    const costo = parseFloat(v.precioCosto || 0).toFixed(2);
+                    const venta = parseFloat(v.precioVenta || 0).toFixed(2);
+                    const stock = v.stockActual || 0;
 
-                // Construimos el objeto EXACTAMENTE como lo espera tu Clase en C#
-                const producto = {
-                    nombre: getVal('nombre'),
-                    codigoBarras: getVal('codigoBarras') || "",
-                    precioCosto: parseFloat(getVal('precioCosto')) || 0,
-                    precioVenta: parseFloat(getVal('precioVenta')) || 0,
-                    stockActual: parseInt(getVal('stockActual')) || 0
-                };
+                    tabla.innerHTML += `
+                <tr>
+                    <td class="text-start text-white fw-bold" style="padding-left: 15px;">${nombre}</td>
+                    <td class="text-center text-white">${codigo}</td>
+                    <td class="text-center text-warning">S/ ${costo}</td>
+                    <td class="text-center text-info fw-bold">S/ ${venta}</td>
+                    <td class="text-center text-white fw-bold">${stock}</td>
+                    <td class="text-center">
+                        <div class="d-flex justify-content-center gap-2">
+                            <button class="btn btn-sm btn-outline-info" onclick="prepararEdicion('${id}')">✏️</button>
+                            <button class="btn btn-sm btn-outline-danger" onclick="eliminarProducto('${id}')">🗑️</button>
+                        </div>
+                    </td>
+                </tr>`;
+                });
+            } catch (e) {
+                console.error("Error:", e);
+            }
+        } // YA ESTA!!!!
+        async function prepararEdicion(id) {
+            if (!id || id === 'undefined') return;
+            try {
+                Swal.showLoading();
+                const p = await apiFetch(`/Products/${id}`);
 
-                // IMPORTANTE: Si estamos editando, el objeto DEBE llevar su ID dentro
-                if (editandoId) {
-                    producto.id = editandoId;
+                if (p) {
+                    editandoId = id;
+
+                    // MAPEO EN MINÚSCULAS (Confirmado por tu consola línea 646)
+                    document.getElementById('modalProductoLabel').innerText = "✏️ Editando: " + (p.nombre || 'Producto');
+                    document.getElementById('nombre').value = p.nombre || '';
+                    document.getElementById('codigoBarras').value = p.codigoBarras || '';
+                    document.getElementById('precioCosto').value = p.precioCosto || 0;
+                    document.getElementById('precioVenta').value = p.precioVenta || 0;
+                    document.getElementById('stockActual').value = p.stockActual || 0;
+
+                    Swal.close();
+                    if (miModal) miModal.show();
                 }
+            } catch (e) {
+                console.error("Error:", e);
+                Swal.fire('Error', 'No se pudo obtener el producto', 'error');
+            }
+        }  // YA ESTA!!!!
+        async function guardarProducto() {
+            const nombre = document.getElementById('nombre').value;
+            if (!nombre) return Swal.fire('Error', 'El nombre es obligatorio', 'warning');
 
-                const url = editandoId
-                    ? `https://localhost:7264/api/Products/${editandoId}`
-                    : `https://localhost:7264/api/Products`;
+            // Preparamos el objeto (Sin ID si es nuevo para evitar error 400)
+            const producto = {
+                nombre: nombre,
+                codigoBarras: document.getElementById('codigoBarras').value,
+                precioCosto: parseFloat(document.getElementById('precioCosto').value || 0),
+                precioVenta: parseFloat(document.getElementById('precioVenta').value || 0),
+                stockActual: parseFloat(document.getElementById('stockActual').value || 0),
+                unidadMedida: "Unidad"
+            };
 
-                const metodo = editandoId ? 'PUT' : 'POST';
+            const esEdicion = editandoId !== null;
+            if (esEdicion) producto.id = editandoId;
 
-                const res = await fetch(url, {
+            const endpoint = esEdicion ? `/Products/${editandoId}` : '/Products';
+            const metodo = esEdicion ? 'PUT' : 'POST';
+
+            try {
+                Swal.showLoading();
+
+                // LLAMADA MAESTRA:
+                await apiFetch(endpoint, {
                     method: metodo,
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(producto),
-                    credentials: 'include'
+                    body: producto // apiFetch lo convertirá a JSON automáticamente
                 });
 
-                if (res.ok) {
-                    Swal.fire({
-                        title: '¡Éxito!',
-                        text: editandoId ? 'Producto actualizado correctamente' : 'Producto creado con éxito',
-                        icon: 'success',
-                        background: '#1e1e1e',
-                        color: '#fff'
-                    });
+                await Swal.fire({
+                    title: '¡Éxito!',
+                    text: esEdicion ? 'Producto actualizado' : 'Producto creado',
+                    icon: 'success',
+                    timer: 1500,
+                    showConfirmButton: false
+                });
 
-                    if (miModal) miModal.hide();
-                    await cargarProductos(); // Refrescamos la tabla
-                } else {
-                    // Si hay error 400, leemos el porqué para no adivinar
-                    const errorData = await res.json();
-                    console.error("❌ Detalle del error 400:", errorData);
+                editandoId = null;
+                document.getElementById('formProducto').reset();
+                if (miModal) miModal.hide();
+                await cargarProductos();
 
-                    // Mostramos el error específico que manda C# (Validation Errors)
-                    let mensajeStr = "Revisa los datos enviados.";
-                    if (errorData.errors) {
-                        mensajeStr = Object.values(errorData.errors).flat().join("<br>");
-                    }
-
-                    Swal.fire({
-                        title: 'Error de Validación',
-                        html: mensajeStr,
-                        icon: 'error',
-                        background: '#1e1e1e',
-                        color: '#fff'
-                    });
-                }
             } catch (e) {
-                console.error("❌ Error crítico en guardarProducto:", e);
+                // e.message contendrá el texto de error que viene de C#
+                Swal.fire('Error en la operación', e.message, 'error');
             }
-        }
-
+        }   // YA ESTA!!!!
         async function eliminarProducto(id) {
             const result = await Swal.fire({
                 title: '¿Eliminar producto?',
-                text: "Esta acción no se puede deshacer",
+                text: "Esta acción no se puede deshacer.",
                 icon: 'warning',
                 showCancelButton: true,
-                confirmButtonColor: '#d33',
-                cancelButtonColor: '#3085d6',
-                confirmButtonText: 'Sí, borrar',
-                cancelButtonText: 'Cancelar',
-                background: '#1e1e1e',
-                color: '#fff'
+                confirmButtonText: 'Sí, eliminar',
+                cancelButtonText: 'Cancelar'
             });
 
             if (result.isConfirmed) {
                 try {
-                    const res = await fetch(`https://localhost:7264/api/Products/${id}`, { method: 'DELETE', credentials: 'include' });
-                    if (res.ok) {
-                        cargarProductos();
-                        Swal.fire({ icon: 'success', title: 'Eliminado', background: '#1e1e1e', color: '#fff' });
-                    }
-                } catch (e) { console.error(e); }
+                    Swal.showLoading();
+                    // apiFetch manejará el DELETE y el error si el producto tiene ventas asociadas
+                    await apiFetch(`/Products/${id}`, { method: 'DELETE' });
+
+                    await Swal.fire('¡Eliminado!', 'El producto ha sido borrado.', 'success');
+                    await cargarProductos();
+                } catch (e) {
+                    Swal.fire('Error', 'No se puede eliminar un producto con historial de ventas.', 'error');
+                }
             }
-        }
+        }//YA ESTA PERO HAY QUE CONFIRMAR
 
-        async function probarConexion() {
-            const res = await fetch('https://localhost:7264/api/Auth/profile', { method: 'GET', credentials: 'include' });
-            if (res.ok) {
-                const d = await res.json();
-                document.getElementById('nombreUsuario').innerText = d.usuario;
-                document.getElementById('nombreEmpresa').innerText = d.empresa;
-            } else { window.location.href = 'login.html'; }
-        }
-
-        function logout() { window.location.href = 'login.html'; }
-
-        // --- 7. CONFIGURACIÓN DE SIGNALR (TIEMPO REAL) ---
-        const connection = new signalR.HubConnectionBuilder()
-            .withUrl("https://localhost:7264/salesHub")
-            .withAutomaticReconnect()
-            .build();
-
-        connection.on("UpdateSalesDashboard", () => {
-            // Al recibir el aviso, refrescamos los datos sin recargar la página
-            cargarResumenVentas();
-            cargarProductos();
-            cargarHistorial();
-            cargarTopProductos();
-            cargarGrafico();
-            cargarGraficoRentabilidad()
-        });
-
-        connection.start()
-            .then(() => {
-                const status = document.getElementById('statusRealTime');
-                status.innerText = "● En Vivo";
-                status.classList.replace('bg-secondary', 'bg-success');
-            })
-            .catch(err => console.error("Error SignalR:", err));
-
-        // --- 8. LÓGICA DE GRÁFICO (CON CONTROL DE INSTANCIA) ---
-        // IMPORTANTE: Asegúrate de tener esta variable declarada fuera de la función
-
-
-        async function cargarGrafico() {
+        //Módulo Ventas / Reportes:
+        async function cargarResumenVentas() {
             try {
-                const res = await fetch('https://localhost:7264/api/Sales/grafico-semanal', { credentials: 'include' });
+                // Usamos la Función Maestra: adiós a las URLs largas y res.json()
+                const data = await apiFetch('/Sales/resumen-hoy');
 
-                if (!res.ok) {
-                    console.warn("⚠️ El endpoint de gráfico no devolvió datos ok.");
-                    return;
+                if (data) {
+                    console.log("📊 Resumen recibido:", data);
+
+                    const elTotal = document.getElementById('totalVentasHoy');
+                    const elCantidad = document.getElementById('cantidadVentasHoy');
+
+                    // Mapeo flexible (Soporta mayúsculas o minúsculas del C#)
+                    const monto = data.totalVentas || data.total || 0;
+                    const cant = data.cantidadVentas || data.cantidad || 0;
+
+                    if (elTotal) elTotal.innerText = `S/ ${parseFloat(monto).toFixed(2)}`;
+                    if (elCantidad) elCantidad.innerText = `${cant} Ventas realizadas`;
                 }
+            } catch (e) {
+                // apiFetch ya lanza el error, aquí solo lo reportamos en consola
+                console.error("⚠️ No se pudo cargar el resumen de ventas:", e.message);
+            }
+        }// YA ESTA!!!!
+        async function cargarResumenDashboard() {
+            try {
+                // Usamos apiFetch: La URL base y las credenciales ya están configuradas globalmente
+                const data = await apiFetch('/Sales/resumen-hoy');
 
-                const datos = await res.json();
+                if (data) {
+                    console.log("📊 Datos recibidos del Controller:", data);
 
-                // Si el servidor devuelve un array vacío, mostramos un log informativo
-                if (!datos || datos.length === 0) {
-                    console.info("ℹ️ No hay ventas esta semana para graficar.");
-                    return;
-                }
+                    // 1. Vinculación con los IDs de tu HTML
+                    const elTotal = document.getElementById('totalVentasHoy');
+                    const elCantidad = document.getElementById('cantidadVentasHoy');
+                    const elGanancia = document.getElementById('txtGananciaHoy');
 
-                const ctx = document.getElementById('graficoVentas');
-                if (!ctx) return;
-
-                // Limpieza de gráfico anterior para evitar parpadeos o errores de puntero
-                if (ventasChart) { ventasChart.destroy(); }
-
-                ventasChart = new Chart(ctx, {
-                    type: 'line',
-                    data: {
-                        // Formateamos la fecha para que solo diga "Lun 22", "Mar 23", etc.
-                        labels: datos.map(d => {
-                            const date = new Date(d.fecha);
-                            return date.toLocaleDateString('es-PE', { weekday: 'short', day: 'numeric' });
-                        }),
-                        datasets: [{
-                            label: 'Ventas S/',
-                            data: datos.map(d => d.total),
-                            borderColor: '#00d4ff',
-                            backgroundColor: 'rgba(0, 212, 255, 0.1)',
-                            borderWidth: 3,
-                            tension: 0.4,
-                            fill: true,
-                            pointBackgroundColor: '#00d4ff',
-                            pointBorderColor: '#121212',
-                            pointBorderWidth: 2,
-                            pointRadius: 5,
-                            pointHoverRadius: 7
-                        }]
-                    },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: false, // Permite que el gráfico use el alto que definiste en el CSS
-                        plugins: {
-                            legend: { display: false },
-                            tooltip: {
-                                backgroundColor: '#1e1e1e',
-                                titleColor: '#00d4ff',
-                                bodyColor: '#fff',
-                                borderColor: '#333',
-                                borderWidth: 1,
-                                displayColors: false,
-                                callbacks: {
-                                    label: function (context) {
-                                        return ` Total: S/ ${context.parsed.y.toFixed(2)}`;
-                                    }
-                                }
-                            }
-                        },
-                        scales: {
-                            y: {
-                                beginAtZero: true,
-                                grid: { color: 'rgba(255, 255, 255, 0.05)' },
-                                ticks: {
-                                    color: '#aaa',
-                                    callback: value => 'S/ ' + value
-                                }
-                            },
-                            x: {
-                                grid: { display: false },
-                                ticks: { color: '#aaa' }
-                            }
-                        }
+                    // 2. Mapeo de datos (Usando los nombres exactos que envía C#)
+                    if (elTotal) {
+                        // Priorizamos 'totalVentas' que es lo que vimos en tu log anterior
+                        const monto = data.totalVentas || data.total || 0;
+                        elTotal.textContent = `S/ ${parseFloat(monto).toFixed(2)}`;
                     }
+
+                    if (elCantidad) {
+                        const cant = data.cantidadVentas || 0;
+                        elCantidad.textContent = `${cant} Ventas realizadas`;
+                    }
+
+                    if (elGanancia) {
+                        // Si tu C# aún no calcula la ganancia (Venta - Costo), mostrará 0.00
+                        const ganancia = data.ganancia || 0;
+                        elGanancia.textContent = `S/ ${parseFloat(ganancia).toFixed(2)}`;
+                    }
+                }
+            } catch (e) {
+                // Salud Mental: No mostramos un Swal aquí para no interrumpir al usuario 
+                // si falla una carga automática, solo lo dejamos en consola.
+                console.error("❌ Error al cargar el resumen del dashboard:", e.message);
+            }
+        } //YA ESTA!!!!
+        async function cargarHistorial() {
+            try {
+                const ventas = await apiFetch('/Sales/historial');
+                const tabla = document.getElementById('tablaHistorialBody');
+                if (!tabla) return;
+
+                tabla.innerHTML = '';
+                let html = '';
+
+                ventas.forEach((v, index) => {
+                    const total = parseFloat(v.totalVenta || 0);
+                    const badgeClass = (v.estadoSUNAT === 'Anulado' || v.estadoSUNAT === 'Rechazado') ? 'bg-danger' : 'bg-success';
+                    const esAnulado = badgeClass === 'bg-danger';
+
+                    html += `
+        <tr>
+            <td class="text-center"><small>${index + 1}</small></td>
+            <td><small>${v.fecha || '---'}</small></td>
+            <td class="fw-bold text-info">${v.documento || '---'}</td>
+            <td class="text-end pe-3">S/ ${total.toFixed(2)}</td>
+            <td><span class="badge ${badgeClass}">${v.estadoSUNAT}</span></td>
+            <td><small>${v.vendedor || 'Sistema'}</small></td>
+            <td class="text-center">
+                <div class="btn-group">
+                    <button class="btn btn-sm btn-outline-info" onclick="reimprimirTicket('${v.id}')" title="Reimprimir">🖨️</button>
+                    ${!esAnulado ? `
+                        <button class="btn btn-sm btn-outline-danger" onclick="confirmarAnularVenta('${v.id}', '${v.documento}')" title="Anular">🚫</button>
+                    ` : ''}
+                </div>
+            </td>
+        </tr>`;
+                });
+
+                tabla.innerHTML = html;
+            } catch (e) {
+                const tabla = document.getElementById('tablaHistorialBody');
+                if (tabla) tabla.innerHTML = `<tr><td colspan="7" class="text-center text-danger">Error: ${e.message}</td></tr>`;
+            }
+        }// YA ESTA!!!!
+        async function cargarTopProductos() {
+            try {
+                const datos = await apiFetch('/Sales/top-productos');
+                const contenedor = document.getElementById('topProductosList');
+                if (!contenedor) return;
+                contenedor.innerHTML = '';
+
+                if (!datos || datos.length === 0) {
+                    contenedor.innerHTML = '<p class="text-center text-muted py-4">Sin datos de ventas aún.</p>';
+                    return;
+                }
+
+                const maxIngreso = datos[0].ingreso || 1;
+
+                datos.forEach((p, index) => {
+                    const ingreso = p.ingreso || 0;
+                    const porcentaje = (ingreso / maxIngreso) * 100;
+
+                    contenedor.innerHTML += `
+                                    <div class="mb-3 px-2">
+                                        <div class="d-flex justify-content-between mb-1">
+                                            <span class="small fw-bold text-white">${index + 1}. ${p.nombre}</span>
+                                            <span class="small text-info fw-bold">S/ ${ingreso.toFixed(2)}</span>
+                                        </div>
+                                        <div class="progress" style="height: 6px; background-color: #333; border-radius: 10px;">
+                                            <div class="progress-bar bg-info shadow-neon" role="progressbar" style="width: ${porcentaje}%"></div>
+                                        </div>
+                                        <div class="d-flex justify-content-between mt-1">
+                                            <small class="text-white-50" style="font-size: 0.65rem;">Unidades: ${p.cantidad}</small>
+                                        </div>
+                                    </div>`;
                 });
             } catch (e) {
-                console.error("❌ Error en cargarGrafico:", e);
+                console.error("❌ Error en Top Productos:", e.message);
             }
-        }
-        // --- 9. RE-IMPRESIÓN (SORPRESA) ---
-        async function reimprimirTicket(saleId) {
-            // Alerta de "Cargando" para que el usuario sepa que algo pasa
-            Swal.fire({
-                title: 'Generando Ticket...',
-                text: 'Recuperando datos de GOD FIRST',
-                allowOutsideClick: false,
-                didOpen: () => { Swal.showLoading(); },
-                background: '#1e1e1e',
-                color: '#fff'
+        }// YA ESTA!!!!
+        async function confirmarAnularVenta(saleId, doc) {
+            const result = await Swal.fire({
+                title: '¿Anular esta venta?',
+                html: `¿Estás seguro de anular el documento <b class="text-info">${doc}</b>?<br><small>El stock regresará al inventario y la venta quedará invalidada.</small>`,
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonText: 'Sí, anular',
+                cancelButtonText: 'Cancelar'
             });
 
+            if (result.isConfirmed) {
+                try {
+                    Swal.showLoading();
+
+                    // Usamos apiFetch para el POST de anulación
+                    await apiFetch(`/Sales/anular/${saleId}`, { method: 'POST' });
+
+                    await Swal.fire({
+                        title: '¡Anulada!',
+                        text: `La venta ${doc} ha sido revertida con éxito.`,
+                        icon: 'success',
+                        timer: 2000,
+                        showConfirmButton: false
+                    });
+
+                    // RECARGA SINCRONIZADA: Actualizamos todo el tablero
+                    await cargarHistorial();
+                    await cargarResumenDashboard();
+
+                    if (typeof cargarGraficoRentabilidad === 'function') await cargarGraficoRentabilidad();
+                    if (typeof cargarGrafico === 'function') await cargarGrafico();
+
+                } catch (e) {
+                    Swal.fire('Error', e.message || 'No se pudo anular la venta.', 'error');
+                }
+            }
+        }// YA ESTA!!!!
+        async function reimprimirTicket(saleId) {
+            Swal.showLoading(); // Usamos el loading global
+
             try {
-                const res = await fetch(`https://localhost:7264/api/Sales/detalle/${saleId}`, { credentials: 'include' });
+                const data = await apiFetch(`/Sales/detalle/${saleId}`);
 
-                if (res.ok) {
-                    const data = await res.json();
-
+                if (data) {
                     const { jsPDF } = window.jspdf;
                     const doc = new jsPDF({ unit: 'mm', format: [80, 160] });
 
-                    // Diseño del Ticket
                     doc.setFontSize(14);
                     doc.text("GOD FIRST", 40, 10, { align: "center" });
                     doc.setFontSize(9);
@@ -806,217 +974,108 @@
                         styles: { fontSize: 7 }
                     });
 
-                    const finalY = doc.lastAutoTable.finalY + 10;
+                    const finalY = (doc.lastAutoTable.finalY || 40) + 10;
                     doc.text(`TOTAL: S/ ${data.total.toFixed(2)}`, 10, finalY);
                     doc.text("Documento sin valor legal (Copia)", 40, finalY + 10, { align: "center" });
 
-                    doc.save(`Reimpresion_${data.comprobante}.pdf`);
+                    window.open(doc.output('bloburl'), '_blank'); // Mejor que descargar directamente
 
-                    Swal.fire({
-                        icon: 'success',
-                        title: '¡Listo!',
-                        text: 'El PDF se ha descargado.',
-                        background: '#1e1e1e',
-                        color: '#fff',
-                        confirmButtonColor: '#00d4ff'
-                    });
+                    Swal.fire('¡Listo!', 'El ticket se ha generado correctamente.', 'success');
                 }
             } catch (e) {
-                Swal.fire({ icon: 'error', title: 'Error', text: 'No se pudo generar el ticket.', background: '#1e1e1e', color: '#fff' });
+                Swal.fire('Error', 'No se pudo recuperar el detalle de la venta.', 'error');
             }
-        }
-
-
-        async function cargarHistorial() {
+        }// YA ESTA!!!!
+        
+        //Módulo Gráficos:
+        async function cargarGrafico() {
             try {
-                const res = await fetch('https://localhost:7264/api/Sales/historial', { credentials: 'include' });
-                if (res.ok) {
-                    const ventas = await res.json();
-                    const tabla = document.getElementById('tablaHistorialBody');
-                    if (!tabla) return;
+                const datos = await apiFetch('/Sales/grafico-semanal');
 
-                    tabla.innerHTML = '';
+                if (!datos || datos.length === 0) {
+                    console.info("ℹ️ No hay ventas esta semana para graficar.");
+                    return;
+                }
 
-                    ventas.forEach((v, index) => {
-                        const saleId = v.id || v.Id;
-                        const estado = v.estadoSUNAT || v.EstadoSUNAT || "Pendiente";
-                        const esAnulada = estado === "Anulado";
+                const ctx = document.getElementById('graficoVentas');
+                if (!ctx) return;
 
-                        // --- FIX FECHA: Buscamos todas las variantes de C# ---
-                        const rawDate = v.fechaEmision || v.FechaEmision || v.fecha || v.Fecha;
-                        let fechaDisplay = "---";
+                if (ventasChart) { ventasChart.destroy(); }
 
-                        if (rawDate) {
-                            const dateObj = new Date(rawDate);
-                            if (!isNaN(dateObj.getTime())) {
-                                // Usamos un formato más corto para que no descuadre la celda
-                                fechaDisplay = dateObj.toLocaleDateString('es-PE') + " " +
-                                    dateObj.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' });
+                ventasChart = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: datos.map(d => {
+                            const date = new Date(d.fecha);
+                            return date.toLocaleDateString('es-PE', { weekday: 'short', day: 'numeric' }).replace('.', '');
+                        }),
+                        datasets: [{
+                            label: 'Ventas S/',
+                            data: datos.map(d => d.total),
+                            borderColor: '#00d4ff',
+                            backgroundColor: 'rgba(0, 212, 255, 0.1)',
+                            borderWidth: 3,
+                            tension: 0.4,
+                            fill: true,
+                            pointBackgroundColor: '#00d4ff',
+                            pointBorderColor: '#121212',
+                            pointBorderWidth: 2,
+                            pointRadius: 5
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                backgroundColor: '#1e1e1e',
+                                titleColor: '#00d4ff',
+                                bodyColor: '#fff',
+                                borderColor: '#333',
+                                borderWidth: 1,
+                                displayColors: false,
+                                callbacks: {
+                                    label: (context) => ` Total: S/ ${context.parsed.y.toFixed(2)}`
+                                }
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                grid: { color: 'rgba(255, 255, 255, 0.05)' },
+                                ticks: { color: '#aaa', callback: value => 'S/ ' + value }
+                            },
+                            x: {
+                                grid: { display: false },
+                                ticks: { color: '#aaa' }
                             }
                         }
-
-                        // --- BOTONES UNIFORMES ---
-                        const btnReimprimir = `<button class="btn btn-sm btn-outline-light" onclick="reimprimirTicket('${saleId}')">🖨️</button>`;
-                        const btnAnular = !esAnulada
-                            ? `<button class="btn btn-sm btn-outline-danger" onclick="confirmarAnulacion('${saleId}')">🗑️</button>`
-                            : `<button class="btn btn-sm btn-secondary opacity-50" disabled>🚫</button>`;
-
-                        // TOTAL: Nos aseguramos que sea número
-                        const total = v.totalVenta || v.TotalVenta || 0;
-
-                        tabla.innerHTML += `
-                            <tr>
-                                <td class="text-center"><small class="text-white-50">${index + 1}</small></td>
-                                <td class="text-start"><small class="text-white">${fechaDisplay}</small></td>
-                                <td class="fw-bold text-info text-start">${v.serie || v.Serie || ''}-${v.correlativo || v.Correlativo || '---'}</td>
-                                <td class="text-end fw-bold pe-3 text-white">S/ ${total.toFixed(2)}</td>
-                                <td class="text-center">
-                                    <span class="badge ${esAnulada ? 'bg-danger' : 'bg-success'}" style="min-width: 80px;">
-                                        ${estado.toUpperCase()}
-                                    </span>
-                                </td>
-                                <td class="text-center text-white-50"><small>${v.vendedor || 'Sistema'}</small></td>
-                                <td class="text-center">
-                                    <div class="d-flex justify-content-center gap-2">
-                                        ${btnReimprimir}
-                                        ${btnAnular}
-                                    </div>
-                                </td>
-                            </tr>`;
-                    });
-                }
+                    }
+                });
             } catch (e) {
-                console.error("Error historial:", e);
+                console.error("❌ Error en cargarGrafico:", e.message);
             }
-        }
-
-        // --- 11. TOP PRODUCTOS (CON EFECTO NEÓN) ---
-        async function cargarTopProductos() {
-            try {
-                const res = await fetch('https://localhost:7264/api/Sales/top-productos', { credentials: 'include' });
-                if (res.ok) {
-                    const datos = await res.json();
-                    const contenedor = document.getElementById('topProductosList');
-                    if (!contenedor) return;
-                    contenedor.innerHTML = '';
-
-                    if (!datos || datos.length === 0) {
-                        contenedor.innerHTML = '<p class="text-center text-muted py-4">Sin datos de ventas aún.</p>';
-                        return;
-                    }
-
-                    // Tomamos el ingreso del primero como el 100% para la barra de progreso
-                    const maxIngreso = datos[0].ingreso || 1;
-
-                    datos.forEach((p, index) => {
-                        const ingreso = p.ingreso || 0;
-                        const porcentaje = (ingreso / maxIngreso) * 100;
-
-                        contenedor.innerHTML += `
-                            <div class="mb-3 px-2">
-                                <div class="d-flex justify-content-between mb-1">
-                                    <span class="small fw-bold text-white">${index + 1}. ${p.nombre}</span>
-                                    <span class="small text-info fw-bold">S/ ${ingreso.toFixed(2)}</span>
-                                </div>
-                                <div class="progress" style="height: 6px; background-color: #333; border-radius: 10px;">
-                                    <div class="progress-bar bg-info shadow-neon" role="progressbar"
-                                         style="width: ${porcentaje}%"></div>
-                                </div>
-                                <div class="d-flex justify-content-between mt-1">
-                                    <small class="text-white-50" style="font-size: 0.65rem;">Unidades: ${p.cantidad}</small>
-                                </div>
-                            </div>`;
-                    });
-                }
-            } catch (e) { console.error("Error Top:", e); }
-        }
-
-        async function confirmarAnulacion(saleId) {
-            const result = await Swal.fire({
-                title: '¿Anular esta venta?',
-                text: "El stock regresará al inventario y la venta quedará invalidada.",
-                icon: 'warning',
-                showCancelButton: true,
-                confirmButtonColor: '#d33',
-                cancelButtonColor: '#3085d6',
-                confirmButtonText: 'Sí, anular',
-                cancelButtonText: 'Cancelar',
-                background: '#1e1e1e',
-                color: '#fff'
-            });
-
-            if (result.isConfirmed) {
-                try {
-                    const res = await fetch(`https://localhost:7264/api/Sales/anular/${saleId}`, {
-                        method: 'POST',
-                        credentials: 'include'
-                    });
-
-                    if (res.ok) {
-                        Swal.fire({
-                            title: '¡Anulada!',
-                            text: 'La venta ha sido revertida.',
-                            icon: 'success',
-                            background: '#1e1e1e',
-                            color: '#fff'
-                        });
-
-                        // RECARGA AUTOMÁTICA (Sin F5)
-                        await cargarHistorial();
-                        await cargarResumenVentas();
-                        cargarGraficoRentabilidad();
-                    } else {
-                        Swal.fire('Error', 'No se pudo anular la venta.', 'error');
-                    }
-                } catch (e) {
-                    console.error(e);
-                }
-            }
-        }
-
-        async function realizarCierreCaja() {
-            const total = document.getElementById('totalVentasHoy').innerText;
-            const cant = document.getElementById('cantidadVentasHoy').innerText;
-
-            Swal.fire({
-                title: '¿Cerrar Caja de GOD FIRST?',
-                html: `Resumen del turno:<br><b>Total: ${total}</b><br>Operaciones: ${cant}`,
-                icon: 'warning',
-                showCancelButton: true,
-                confirmButtonText: 'Sí, imprimir resumen y salir',
-                background: '#1e1e1e',
-                color: '#fff',
-                confirmButtonColor: '#f1c40f'
-            }).then((result) => {
-                if (result.isConfirmed) {
-                    // Aquí llamaríamos a una función de JS para imprimir un reporte de cierre
-                    Swal.fire('Caja Cerrada', 'Resumen enviado al administrador', 'success');
-                    setTimeout(() => logout(), 2000);
-                }
-            });
-        }
-
+        }// YA ESTA!!!!
         async function cargarGraficoRentabilidad() {
             try {
-                const res = await fetch('https://localhost:7264/api/Sales/rentabilidad-hoy', { credentials: 'include' });
+                const data = await apiFetch('/Sales/rentabilidad-hoy');
 
-                if (res.ok) {
-                    const data = await res.json();
+                if (data) {
                     const ctx = document.getElementById('graficoRentabilidad');
                     if (!ctx) return;
 
-                    // Extraemos valores asegurando que sean números (0 si no vienen)
-                    const costo = data.totalCosto || 0;
-                    const ganancia = data.totalGanancia || 0;
+                    const costo = parseFloat(data.totalCosto || 0);
+                    const ganancia = parseFloat(data.totalGanancia || 0);
 
-                    // 1. ACTUALIZAR TEXTOS DEBAJO DEL GRÁFICO (Añadido)
+                    // 1. ACTUALIZAR INDICADORES DE TEXTO
                     const elGanancia = document.getElementById('txtGananciaHoy');
                     const elCosto = document.getElementById('txtCostoHoy');
 
                     if (elGanancia) elGanancia.innerText = `S/ ${ganancia.toFixed(2)}`;
                     if (elCosto) elCosto.innerText = `S/ ${costo.toFixed(2)}`;
 
-                    // 2. LOGICA DEL GRÁFICO
+                    // 2. LOGICA DEL GRÁFICO (Doughnut)
                     if (rentabilidadChart) rentabilidadChart.destroy();
 
                     rentabilidadChart = new Chart(ctx, {
@@ -1045,11 +1104,7 @@
                                     borderColor: '#444',
                                     borderWidth: 1,
                                     callbacks: {
-                                        label: function (context) {
-                                            let label = context.label || '';
-                                            let value = context.parsed || 0;
-                                            return ` ${label}: S/ ${value.toFixed(2)}`;
-                                        }
+                                        label: (context) => ` ${context.label}: S/ ${context.parsed.toFixed(2)}`
                                     }
                                 }
                             }
@@ -1057,76 +1112,127 @@
                     });
                 }
             } catch (e) {
-                console.error("❌ Error en Rentabilidad Chart:", e);
+                console.error("❌ Error en Rentabilidad Chart:", e.message);
             }
-        }
+        }// YA ESTA!!!!
+        
 
-        // ⚠️ No olvides llamar a cargarGraficoRentabilidad() dentro de actualizarInterfaz() ⚠️
+        //Eventos y Tiempo Real (SignalR)
+        // Usamos la constante global para la URL base (sin el '/api')
+        const socketUrl = API_BASE_URL.replace('/api', '') + "/salesHub";// YA ESTA PERO FALTA CONFIRMAR
 
-        function aplicarSeguridadPorRol() {
-            // Extraemos el rol del JWT que guardamos al hacer login
-            // Asumiendo que guardas el token o los datos del usuario en localStorage
-            const usuarioStr = localStorage.getItem('usuario_data');
-            if (!usuarioStr) return;
+        const connection = new signalR.HubConnectionBuilder()
+            .withUrl(socketUrl)
+            .withAutomaticReconnect() // Reintenta conectar si el servidor se cae
+            .build();// YA ESTA PERO FALTA CONFIRMAR
 
-            const usuario = JSON.parse(usuarioStr);
+        // --- ESCUCHADOR DE EVENTOS ---
+        connection.on("UpdateSalesDashboard", async () => {
+            console.log("⚡ Señal recibida: Actualizando Dashboard en tiempo real...");
 
-            if (usuario.rol === "Vendedor") {
-                // 1. Ocultamos la gráfica de rentabilidad (dinero real)
-                const graficoRent = document.getElementById('graficoRentabilidad')?.closest('.col-md-4');
-                if (graficoRent) graficoRent.style.display = 'none';
-
-                // 2. Deshabilitamos botones de borrar en el inventario
-                const botonesBorrar = document.querySelectorAll('.btn-outline-danger');
-                botonesBorrar.forEach(btn => btn.remove());
-
-                // 3. Ocultamos el acceso al CRM de Clientes en el Sidebar
-                const linkClientes = document.querySelector('a[href="clientes.html"]');
-                if (linkClientes) linkClientes.style.display = 'none';
-
-                console.log("🛡️ Interfaz restringida para rol: Vendedor");
-            }
-        }
-
-        async function cargarResumenVentas() {
+            // Salud Mental: Usamos 'await' para que las cargas no se atropellen entre sí
             try {
-                // Este endpoint debe devolver el total del día y la cantidad de ventas
-                const res = await fetch('https://localhost:7264/api/Sales/resumen-hoy', { credentials: 'include' });
+                // Ejecutamos las funciones que ya actualizamos a apiFetch
+                await cargarResumenDashboard();
+                await cargarProductos();
 
-                if (res.ok) {
-                    const data = await res.json();
+                // Verificamos si las otras funciones existen antes de llamarlas (Prevención de errores)
+                if (typeof cargarHistorial === 'function') await cargarHistorial();
+                if (typeof cargarTopProductos === 'function') await cargarTopProductos();
 
-                    // Actualizamos los IDs que pusimos en el HTML del Body
-                    const elTotal = document.getElementById('totalVentasHoy');
-                    const elCantidad = document.getElementById('cantidadVentasHoy');
+                // Para los gráficos, a veces no hace falta 'await' si son solo dibujo
+                if (typeof cargarGrafico === 'function') cargarGrafico();
+                if (typeof cargarGraficoRentabilidad === 'function') cargarGraficoRentabilidad();
 
-                    if (elTotal) elTotal.innerText = `S/ ${(data.total || 0).toFixed(2)}`;
-                    if (elCantidad) elCantidad.innerText = `${data.cantidad || 0} Ventas realizadas`;
-                }
             } catch (e) {
-                console.error("Error cargando resumen de ventas:", e);
+                console.warn("⚠️ Error al refrescar datos por SignalR:", e.message);
             }
-        }
+        });// YA ESTA PERO FALTA CONFIRMAR
 
-        // 1. Función para cambiar entre Dashboard e Inventario
-        function mostrarSeccion(nombreSeccion) {
-            // 1. Ocultar todos los módulos
-            document.querySelectorAll('.seccion-modulo').forEach(s => s.style.display = 'none');
+        // --- INICIO DE CONEXIÓN ---
+        connection.start()// YA ESTA PERO FALTA CONFIRMAR
+            .then(() => {
+                const status = document.getElementById('statusRealTime');
+                if (status) {
+                    status.innerText = "● En Vivo";
+                    status.classList.remove('bg-secondary');
+                    status.classList.add('bg-success');
+                }
+                console.log("🚀 SignalR: Conexión establecida y escuchando.");
+            })
+            .catch(err => {
+                console.error("❌ Error SignalR:", err);
+                const status = document.getElementById('statusRealTime');
+                if (status) {
+                    status.innerText = "● Desconectado";
+                    status.classList.replace('bg-success', 'bg-danger');
+                }
+            });
 
-            // 2. Mostrar el seleccionado
-            const target = document.getElementById('section-' + nombreSeccion);
-            if (target) target.style.display = 'block';
+        // --- 1. INICIALIZACIÓN ---
+        document.addEventListener('DOMContentLoaded', async () => {
+            console.log("🚀 PymeMaster: Iniciando arranque del sistema...");
 
-            // 3. Estilo visual del menú
-            document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
-            // El evento 'event' es nativo de la llamada onclick
-            if (window.event) window.event.currentTarget.classList.add('active');
+            // 1. Inicialización de UI (Modal) - Blindado
+            const modalElement = document.getElementById('modalProducto');
+            if (modalElement) {
+                // Guardamos la instancia en la variable global miModal
+                miModal = new bootstrap.Modal(modalElement, {
+                    backdrop: 'static',
+                    keyboard: false
+                });
 
-            // 4. Carga especial si es inventario
-            if (nombreSeccion === 'inventario') {
-                cargarProductos();
+                // Limpieza de foco al cerrar para evitar errores visuales
+                modalElement.addEventListener('hidden.bs.modal', () => {
+                    if (document.activeElement instanceof HTMLElement) {
+                        document.activeElement.blur();
+                    }
+                    // Salud Mental: Siempre reseteamos el ID al cerrar el modal
+                    editandoId = null;
+                });
             }
-        }
+
+            // 2. Verificación Visual de Recursos (Imágenes)
+            if (typeof verificarImagenesAssets === 'function') {
+                verificarImagenesAssets();
+            }
+
+            // 3. Flujo de Carga Inteligente
+            try {
+                // Paso Obligatorio: ¿Hay sesión activa?
+                await probarConexion();
+
+                // Una vez confirmada la sesión, aplicamos restricciones visuales
+                if (typeof aplicarSeguridadPorRol === 'function') {
+                    aplicarSeguridadPorRol();
+                }
+
+                // 4. CARGA MASIVA EN PARALELO (Máxima Velocidad)
+                // Usamos los nombres de las funciones que ya actualizamos a apiFetch
+                console.log("📡 Cargando módulos en paralelo...");
+
+                Promise.allSettled([
+                    cargarProductos(),
+                    cargarHistorial(),
+                    cargarResumenDashboard(),
+                    cargarTopProductos(),
+                    cargarGrafico(),
+                    cargarGraficoRentabilidad()
+                ]).then((resultados) => {
+                    // Revisamos si algo falló silenciosamente
+                    const errores = resultados.filter(r => r.status === 'rejected');
+                    if (errores.length > 0) {
+                        console.warn("⚠️ Algunos módulos del Dashboard tuvieron problemas al cargar:", errores);
+                    } else {
+                        console.log("✅ ¡Dashboard cargado al 100%!");
+                    }
+                });
+
+            } catch (error) {
+                // Si probarConexion falla, el catch nos mandará al login (ya está en esa función)
+                console.error("❌ Error crítico en el arranque del Dashboard:", error.message);
+            }
+        });// YA ESTA!!!!
 
     </script>
 </body>

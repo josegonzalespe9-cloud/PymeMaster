@@ -279,7 +279,7 @@ namespace PymeMaster.Infrastructure.Migrations
                     b.HasOne("PymeMaster.Domain.Entities.Product", "Product")
                         .WithMany()
                         .HasForeignKey("ProductId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("PymeMaster.Domain.Entities.Sale", "Sale")

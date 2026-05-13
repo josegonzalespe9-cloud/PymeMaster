@@ -3,21 +3,35 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using PymeMaster.Infrastructure;
 using System.Text;
-using PymeMaster.HttpApi.Hubs; // Asegúrate de tener este using
+using PymeMaster.HttpApi.Hubs;
+using PymeMaster.Domain.Interfaces;
+using PymeMaster.HttpApi.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// 1. Servicios básicos
+// ==========================================
+// 1. SERVICIOS BÁSICOS Y MULTI-TENANT
+// ==========================================
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
-// 2. Base de Datos
+// Acceso al contexto HTTP (Vital para el TenantService)
+builder.Services.AddHttpContextAccessor();
+
+// Registro del Servicio de Tenant (Scoped: vive lo que dura la petición)
+builder.Services.AddScoped<ITenantService, TenantService>();
+
+// ==========================================
+// 2. BASE DE DATOS
+// ==========================================
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlServer(connectionString));
 
-// 3. Configuración de Autenticación con COOKIES y Soporte para SignalR
+// ==========================================
+// 3. AUTENTICACIÓN (JWT + COOKIES + SIGNALR)
+// ==========================================
 var jwtKey = builder.Configuration["Jwt:Key"] ?? "Tu_Clave_Secreta_Super_Segura_De_32_Caracteres_Minimo";
 var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey));
 
@@ -40,16 +54,11 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         {
             OnMessageReceived = context =>
             {
-                // Leer token de la Cookie
+                // Extraer token de la Cookie
                 var accessToken = context.Request.Cookies["PymeMaster_AuthToken"];
 
-                // Si la petición es para SignalR, el token viene en el query string "access_token"
-                var path = context.HttpContext.Request.Path;
-                if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/salesHub"))
-                {
-                    context.Token = accessToken;
-                }
-                else
+                // Si hay token en la cookie, lo asignamos a la petición
+                if (!string.IsNullOrEmpty(accessToken))
                 {
                     context.Token = accessToken;
                 }
@@ -58,7 +67,9 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
     });
 
-// 4. Política de CORS (Ajustada para SignalR)
+// ==========================================
+// 4. POLÍTICA DE CORS Y SIGNALR
+// ==========================================
 builder.Services.AddCors(options => {
     options.AddPolicy("AllowAll",
         policy => policy.SetIsOriginAllowed(origin => true)
@@ -68,11 +79,16 @@ builder.Services.AddCors(options => {
 });
 
 builder.Services.AddAuthorization();
-builder.Services.AddSignalR(); // Habilitamos tiempo real
+builder.Services.AddSignalR();
 
 var app = builder.Build();
 
-// --- PIPELINE DE MIDDLEWARE ---
+// ==========================================
+// 5. PIPELINE DE MIDDLEWARES (EL ORDEN IMPORTA)
+// ==========================================
+
+// 🛡️ 1. Red de seguridad global (Middleware de Excepciones)
+app.UseMiddleware<PymeMaster.HttpApi.Middlewares.ExceptionMiddleware>();
 
 if (app.Environment.IsDevelopment())
 {
@@ -86,14 +102,15 @@ app.UseStaticFiles();
 
 app.UseRouting();
 
+// 🛡️ 2. Seguridad y Cors
 app.UseCors("AllowAll");
-
 app.UseAuthentication();
 app.UseAuthorization();
 
-// Mapeo del Túnel de SignalR
+// ==========================================
+// 6. MAPEO DE ENDPOINTS
+// ==========================================
 app.MapHub<SalesHub>("/salesHub");
-
 app.MapControllers();
 
 app.Run();

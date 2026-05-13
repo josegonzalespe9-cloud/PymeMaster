@@ -25,15 +25,8 @@ namespace PymeMaster.HttpApi.Controllers
         [HttpGet]
         public async Task<ActionResult<IEnumerable<Product>>> GetProducts()
         {
-            try
-            {
-                // El HasQueryFilter en DbContext asegura que solo veamos lo del Tenant actual
-                return await _context.Products.ToListAsync();
-            }
-            catch (Exception ex)
-            {
-                return StatusCode(500, $"Error al obtener productos: {ex.Message}");
-            }
+            // El Middleware atrapará cualquier error de conexión a la BD
+            return await _context.Products.ToListAsync();
         }
 
         // ==========================================
@@ -55,25 +48,18 @@ namespace PymeMaster.HttpApi.Controllers
         [HttpPost]
         public async Task<ActionResult<Product>> PostProduct(Product product)
         {
-            try
-            {
-                var tenantIdClaim = User.FindFirst("TenantId")?.Value;
+            var tenantIdClaim = User.FindFirst("TenantId")?.Value;
 
-                if (string.IsNullOrEmpty(tenantIdClaim))
-                    return BadRequest("Sesión inválida: No se encontró el Tenant.");
+            if (string.IsNullOrEmpty(tenantIdClaim))
+                return BadRequest("Sesión inválida: No se encontró el Tenant.");
 
-                product.Id = Guid.NewGuid();
-                product.TenantId = Guid.Parse(tenantIdClaim);
+            product.Id = Guid.NewGuid();
+            product.TenantId = Guid.Parse(tenantIdClaim);
 
-                _context.Products.Add(product);
-                await _context.SaveChangesAsync();
+            _context.Products.Add(product);
+            await _context.SaveChangesAsync();
 
-                return CreatedAtAction(nameof(GetProduct), new { id = product.Id }, product);
-            }
-            catch (Exception ex)
-            {
-                return StatusCode(500, $"Error al guardar: {ex.Message}");
-            }
+            return CreatedAtAction(nameof(GetProduct), new { id = product.Id }, product);
         }
 
         // ==========================================
@@ -82,34 +68,23 @@ namespace PymeMaster.HttpApi.Controllers
         [HttpPut("{id}")]
         public async Task<IActionResult> UpdateProduct(Guid id, [FromBody] Product product)
         {
-            // Manejo de Errores Blindado: Validaciones iniciales
             if (id != product.Id) return BadRequest("El ID de la URL no coincide con el del cuerpo.");
 
-            try
-            {
-                var productInDb = await _context.Products.FindAsync(id);
+            var productInDb = await _context.Products.FindAsync(id);
 
-                if (productInDb == null) return NotFound("El producto no existe en la base de datos.");
+            if (productInDb == null) return NotFound("El producto no existe en la base de datos.");
 
-                // Actualización manual de campos (Seguridad de datos)
-                productInDb.Nombre = product.Nombre;
-                productInDb.CodigoBarras = product.CodigoBarras;
-                productInDb.PrecioVenta = product.PrecioVenta;
-                productInDb.StockActual = product.StockActual;
-                productInDb.UnidadMedida = product.UnidadMedida;
+            // --- ACTUALIZACIÓN MANUAL (Seguridad de datos y Salud Mental) ---
+            productInDb.Nombre = product.Nombre;
+            productInDb.CodigoBarras = product.CodigoBarras;
+            productInDb.PrecioCosto = product.PrecioCosto;
+            productInDb.PrecioVenta = product.PrecioVenta;
+            productInDb.StockActual = product.StockActual;
+            productInDb.UnidadMedida = product.UnidadMedida ?? "Unidad";
 
-                await _context.SaveChangesAsync();
-                return NoContent(); // Éxito (204)
-            }
-            catch (DbUpdateConcurrencyException)
-            {
-                if (!ProductExists(id)) return NotFound();
-                else throw;
-            }
-            catch (Exception ex)
-            {
-                return StatusCode(500, $"Error crítico al actualizar: {ex.Message}");
-            }
+            await _context.SaveChangesAsync();
+
+            return Ok(new { mensaje = "Producto actualizado con éxito" });
         }
 
         // ==========================================
@@ -118,26 +93,14 @@ namespace PymeMaster.HttpApi.Controllers
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteProduct(Guid id)
         {
-            try
-            {
-                var product = await _context.Products.FindAsync(id);
-                if (product == null) return NotFound();
+            var product = await _context.Products.FindAsync(id);
 
-                _context.Products.Remove(product);
-                await _context.SaveChangesAsync();
+            if (product == null) return NotFound("El producto que intenta eliminar no existe.");
 
-                return NoContent();
-            }
-            catch (Exception ex)
-            {
-                return StatusCode(500, $"Error al eliminar: {ex.Message}");
-            }
-        }
+            _context.Products.Remove(product);
+            await _context.SaveChangesAsync();
 
-        // --- MÉTODOS AUXILIARES ---
-        private bool ProductExists(Guid id)
-        {
-            return _context.Products.Any(e => e.Id == id);
+            return NoContent();
         }
     }
 }

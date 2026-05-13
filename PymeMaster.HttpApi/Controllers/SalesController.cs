@@ -1,10 +1,11 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using PymeMaster.Domain.Entities;
-using PymeMaster.Infrastructure;
-using Microsoft.AspNetCore.SignalR;
 using PymeMaster.HttpApi.Hubs;
+using PymeMaster.Infrastructure;
+using System.Security.Claims;
 
 namespace PymeMaster.HttpApi.Controllers
 {
@@ -22,111 +23,155 @@ namespace PymeMaster.HttpApi.Controllers
             _hubContext = hubContext;
         }
 
+        // ==========================================
+        // 1. GENERAR VENTA FORMAL
+        // ==========================================
         [HttpPost("generar-venta-formal")]
         public async Task<IActionResult> GenerarVenta([FromBody] Sale ventaRequest)
         {
+            // Mantenemos el 'using' de la transacción. 
+            // Si ocurre una excepción, el 'using' se encarga del Rollback automático al liberar el objeto si no hubo Commit.
             using var transaction = await _context.Database.BeginTransactionAsync();
 
-            try
+            // 1. Extraer datos de sesión
+            var nombreVendedor = User.FindFirst(ClaimTypes.Name)?.Value ?? "Sistema";
+            var tenantIdClaim = User.FindFirst("TenantId")?.Value;
+            if (string.IsNullOrEmpty(tenantIdClaim)) return BadRequest("Sesión inválida.");
+            var currentTenantId = Guid.Parse(tenantIdClaim);
+
+            // 2. Configuración de numeración
+            var numeracion = await _context.Series
+                .FirstOrDefaultAsync(s => s.TipoDocumento == ventaRequest.TipoComprobante);
+
+            if (numeracion == null) return BadRequest("Configuración de serie no encontrada.");
+
+            // 3. Preparar cabecera de la venta
+            ventaRequest.Id = Guid.NewGuid();
+            ventaRequest.TenantId = currentTenantId;
+            ventaRequest.UserId = Guid.Parse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? Guid.Empty.ToString());
+            ventaRequest.Vendedor = nombreVendedor;
+            ventaRequest.FechaEmision = DateTime.Now;
+            ventaRequest.Serie = numeracion.Serie;
+
+            numeracion.UltimoCorrelativo++;
+            ventaRequest.Correlativo = numeracion.UltimoCorrelativo;
+            ventaRequest.EstadoSUNAT = "Pendiente";
+
+            decimal acumuladoTotal = 0;
+
+            // 4. Procesar detalles y stock
+            foreach (var detalle in ventaRequest.Details)
             {
-                // Extraer el nombre del usuario desde los Claims del Token
-                var nombreVendedor = User.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value ?? "Sistema";
+                var producto = await _context.Products.FindAsync(detalle.ProductId);
+                if (producto == null) return BadRequest($"Producto con ID {detalle.ProductId} no existe.");
 
-                ventaRequest.Vendedor = nombreVendedor; // 👈 Guardamos quién hizo la venta
+                if (producto.StockActual < detalle.Cantidad)
+                    return BadRequest($"Stock insuficiente para {producto.Nombre}.");
 
-                var tenantIdClaim = User.FindFirst("TenantId")?.Value;
-                if (string.IsNullOrEmpty(tenantIdClaim)) return BadRequest("Sesión inválida.");
-                var currentTenantId = Guid.Parse(tenantIdClaim);
+                detalle.Id = Guid.NewGuid();
+                detalle.SaleId = ventaRequest.Id;
+                detalle.PrecioUnitario = producto.PrecioVenta;
+                detalle.TenantId = currentTenantId;
 
-                var numeracion = await _context.Series
-                    .FirstOrDefaultAsync(s => s.TipoDocumento == ventaRequest.TipoComprobante);
-
-                if (numeracion == null) return BadRequest("Configuración de serie no encontrada.");
-
-                ventaRequest.Id = Guid.NewGuid();
-                ventaRequest.TenantId = currentTenantId;
-                ventaRequest.FechaEmision = DateTime.Now;
-                ventaRequest.Serie = numeracion.Serie;
-
-                numeracion.UltimoCorrelativo++;
-                ventaRequest.Correlativo = numeracion.UltimoCorrelativo;
-                ventaRequest.EstadoSUNAT = "Pendiente";
-
-                decimal acumuladoTotal = 0;
-
-                foreach (var detalle in ventaRequest.Details)
-                {
-                    var producto = await _context.Products.FindAsync(detalle.ProductId);
-                    if (producto == null) throw new Exception($"Producto con ID {detalle.ProductId} no existe.");
-
-                    if (producto.StockActual < detalle.Cantidad)
-                        return BadRequest($"Stock insuficiente para {producto.Nombre}.");
-
-                    detalle.Id = Guid.NewGuid();
-                    detalle.SaleId = ventaRequest.Id;
-                    detalle.PrecioUnitario = producto.PrecioVenta;
-                    detalle.TenantId = currentTenantId;
-
-                    producto.StockActual -= detalle.Cantidad;
-                    acumuladoTotal += (detalle.Cantidad * detalle.PrecioUnitario);
-                }
-
-                ventaRequest.TotalVenta = acumuladoTotal;
-                ventaRequest.TotalIGV = acumuladoTotal * 0.18m / 1.18m;
-
-                _context.Sales.Add(ventaRequest);
-
-                await _context.SaveChangesAsync();
-                await transaction.CommitAsync();
-
-                // 🔥 SORPRESA: Notificar al Dashboard en Tiempo Real
-                // Esto hará que la función 'connection.on' en el dashboard.html se dispare
-                await _hubContext.Clients.All.SendAsync("UpdateSalesDashboard");
-
-                return Ok(new
-                {
-                    Mensaje = "Venta registrada exitosamente en GOD FIRST",
-                    Comprobante = $"{ventaRequest.Serie}-{ventaRequest.Correlativo:D8}",
-                    Total = ventaRequest.TotalVenta
-                });
+                producto.StockActual -= detalle.Cantidad;
+                acumuladoTotal += (detalle.Cantidad * detalle.PrecioUnitario);
             }
-            catch (Exception ex)
-            {
-                await transaction.RollbackAsync();
-                return StatusCode(500, $"Error crítico: {ex.Message}");
-            }
+
+            ventaRequest.TotalVenta = acumuladoTotal;
+            ventaRequest.TotalIGV = acumuladoTotal * 0.18m / 1.18m;
+
+            _context.Sales.Add(ventaRequest);
+            await _context.SaveChangesAsync();
+            await transaction.CommitAsync(); // 🛡️ Todo salió bien, guardamos definitivamente.
+
+            // 5. Notificar a SignalR
+            await _hubContext.Clients.All.SendAsync("UpdateSalesDashboard");
+
+            // --- 🚀 RETORNO MAESTRO CON DATOS DEL CLIENTE ---
+            var ventaCompleta = await _context.Sales
+                .Include(s => s.Details).ThenInclude(d => d.Product)
+                .Include(s => s.Customer)
+                .Where(s => s.Id == ventaRequest.Id)
+                .Select(s => new {
+                    documento = $"{s.Serie}-{s.Correlativo:D8}",
+                    fecha = s.FechaEmision.ToString("dd/MM/yyyy HH:mm"),
+                    vendedor = s.Vendedor,
+                    totalVenta = s.TotalVenta,
+                    clienteNombre = s.Customer != null ? s.Customer.NombreRazonSocial : "Varios",
+                    clienteDoc = s.Customer != null ? s.Customer.Documento : "---",
+                    details = s.Details.Select(d => new {
+                        cantidad = d.Cantidad,
+                        nombreProducto = d.Product != null ? d.Product.Nombre : "Producto",
+                        precioUnitario = d.PrecioUnitario
+                    }).ToList()
+                })
+                .FirstOrDefaultAsync();
+
+            return Ok(ventaCompleta);
         }
 
+        // ==========================================
+        // 2. RESUMEN HOY
+        // ==========================================
         [HttpGet("resumen-hoy")]
         public async Task<IActionResult> GetResumenHoy()
         {
-            try
+            var tenantIdClaim = User.FindFirst("TenantId")?.Value;
+            if (string.IsNullOrEmpty(tenantIdClaim)) return BadRequest("Sesión inválida.");
+            var tenantId = Guid.Parse(tenantIdClaim);
+
+            var inicioDia = DateTime.Now.Date;
+            var finDia = inicioDia.AddDays(1).AddTicks(-1);
+
+            var ventasHoy = await _context.Sales
+                .Where(s => s.TenantId == tenantId
+                       && s.FechaEmision >= inicioDia
+                       && s.FechaEmision <= finDia)
+                .ToListAsync();
+
+            return Ok(new
             {
-
-                var tenantIdClaim = User.FindFirst("TenantId")?.Value;
-                if (string.IsNullOrEmpty(tenantIdClaim)) return BadRequest("Sesión inválida.");
-                var tenantId = Guid.Parse(tenantIdClaim);
-
-                var hoy = DateTime.Today;
-
-                var ventasHoy = await _context.Sales
-                    .Where(s => s.TenantId == tenantId && s.FechaEmision.Date == hoy)
-                    .ToListAsync();
-
-                return Ok(new
-                {
-                    totalVentas = ventasHoy.Sum(v => v.TotalVenta),
-                    cantidadVentas = ventasHoy.Count,
-                    totalIgv = ventasHoy.Sum(v => v.TotalIGV)
-                });
-            }
-            catch (Exception ex)
-            {
-                return StatusCode(500, $"Error al obtener reporte: {ex.Message}");
-            }
+                totalVentas = ventasHoy.Sum(v => v.TotalVenta),
+                cantidadVentas = ventasHoy.Count,
+                totalIgv = ventasHoy.Sum(v => v.TotalIGV)
+            });
         }
 
-        [Authorize]
+        // ==========================================
+        // 3. ANULAR VENTA (REVERSIÓN DE STOCK)
+        // ==========================================
+        [HttpPost("anular/{id}")]
+        public async Task<IActionResult> AnularVenta(Guid id)
+        {
+            using var transaction = await _context.Database.BeginTransactionAsync();
+
+            var tenantId = Guid.Parse(User.FindFirst("TenantId")!.Value);
+
+            var venta = await _context.Sales
+                .Include(s => s.Details)
+                .FirstOrDefaultAsync(s => s.Id == id && s.TenantId == tenantId);
+
+            if (venta == null) return NotFound("Venta no encontrada.");
+            if (venta.EstadoSUNAT == "Anulado") return BadRequest("Esta venta ya está anulada.");
+
+            foreach (var detalle in venta.Details)
+            {
+                var producto = await _context.Products.FindAsync(detalle.ProductId);
+                if (producto != null) producto.StockActual += detalle.Cantidad;
+            }
+
+            venta.EstadoSUNAT = "Anulado";
+
+            await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
+
+            await _hubContext.Clients.All.SendAsync("UpdateSalesDashboard");
+
+            return Ok(new { mensaje = "Venta anulada correctamente." });
+        }
+
+        // --- LOS DEMÁS MÉTODOS (GET) SON SIMPLES Y NO REQUIEREN TRY-CATCH ---
+
         [HttpGet("grafico-semanal")]
         public async Task<IActionResult> GetGraficoSemanal()
         {
@@ -138,11 +183,10 @@ namespace PymeMaster.HttpApi.Controllers
                 .Select(s => new { s.FechaEmision, s.TotalVenta })
                 .ToListAsync();
 
-            // Agrupamos por fecha para que el gráfico tenga un punto por día
             var reporte = ventas
                 .GroupBy(v => v.FechaEmision.Date)
                 .Select(g => new {
-                    fecha = g.Key.ToString("dd/MM"),
+                    fecha = g.Key,
                     total = g.Sum(x => x.TotalVenta)
                 })
                 .OrderBy(x => x.fecha)
@@ -151,13 +195,11 @@ namespace PymeMaster.HttpApi.Controllers
             return Ok(reporte);
         }
 
-        [Authorize]
         [HttpGet("historial")]
         public async Task<IActionResult> GetHistorial()
         {
             var tenantId = Guid.Parse(User.FindFirst("TenantId")!.Value);
 
-            // Traemos las últimas 20 ventas ordenadas por fecha
             var historial = await _context.Sales
                 .Where(s => s.TenantId == tenantId)
                 .OrderByDescending(s => s.FechaEmision)
@@ -168,14 +210,14 @@ namespace PymeMaster.HttpApi.Controllers
                     documento = $"{s.Serie}-{s.Correlativo:D8}",
                     fecha = s.FechaEmision.ToString("dd/MM/yyyy HH:mm"),
                     s.TotalVenta,
-                    s.EstadoSUNAT
+                    s.EstadoSUNAT,
+                    s.Vendedor
                 })
                 .ToListAsync();
 
             return Ok(historial);
         }
 
-        [Authorize]
         [HttpGet("detalle/{id}")]
         public async Task<IActionResult> GetDetalleVenta(Guid id)
         {
@@ -183,7 +225,6 @@ namespace PymeMaster.HttpApi.Controllers
             if (string.IsNullOrEmpty(tenantIdClaim)) return BadRequest("Sesión inválida.");
             var tenantId = Guid.Parse(tenantIdClaim);
 
-            // .Include trae los detalles y .ThenInclude trae la información del Producto (como el nombre)
             var venta = await _context.Sales
                 .Include(s => s.Details)
                 .ThenInclude(d => d.Product)
@@ -206,49 +247,6 @@ namespace PymeMaster.HttpApi.Controllers
             });
         }
 
-        [Authorize]
-        [HttpPost("anular/{id}")]
-        public async Task<IActionResult> AnularVenta(Guid id)
-        {
-            using var transaction = await _context.Database.BeginTransactionAsync();
-            try
-            {
-                var tenantId = Guid.Parse(User.FindFirst("TenantId")!.Value);
-
-                // 1. Cargar venta con sus detalles
-                var venta = await _context.Sales
-                    .Include(s => s.Details)
-                    .FirstOrDefaultAsync(s => s.Id == id && s.TenantId == tenantId);
-
-                if (venta == null) return NotFound("Venta no encontrada.");
-                if (venta.EstadoSUNAT == "Anulado") return BadRequest("Esta venta ya está anulada.");
-
-                // 2. Reversión de Stock (Bucle de Salud Mental)
-                foreach (var detalle in venta.Details)
-                {
-                    var producto = await _context.Products.FindAsync(detalle.ProductId);
-                    if (producto != null) producto.StockActual += detalle.Cantidad;
-                }
-
-                // 3. Actualizar Estado
-                venta.EstadoSUNAT = "Anulado";
-
-                await _context.SaveChangesAsync();
-                await transaction.CommitAsync();
-
-                // 🔥 NOTIFICAR AL DASHBOARD (SignalR)
-                await _hubContext.Clients.All.SendAsync("UpdateSalesDashboard");
-
-                return Ok(new { mensaje = "Venta anulada correctamente." });
-            }
-            catch (Exception ex)
-            {
-                await transaction.RollbackAsync();
-                return StatusCode(500, $"Error crítico: {ex.Message}");
-            }
-        }
-
-        [Authorize]
         [HttpGet("top-productos")]
         public async Task<IActionResult> GetTopProductos()
         {
@@ -256,25 +254,22 @@ namespace PymeMaster.HttpApi.Controllers
             if (string.IsNullOrEmpty(tenantIdClaim)) return BadRequest();
             var tenantId = Guid.Parse(tenantIdClaim);
 
-            // Consultamos los detalles de ventas del Tenant actual
             var top = await _context.SaleDetails
                 .Where(d => d.TenantId == tenantId)
-                .GroupBy(d => d.Product!.Nombre) // Agrupamos por nombre de producto
+                .GroupBy(d => d.Product!.Nombre)
                 .Select(g => new
                 {
                     Nombre = g.Key,
                     Cantidad = g.Sum(x => x.Cantidad),
                     Ingreso = g.Sum(x => x.Cantidad * x.PrecioUnitario)
                 })
-                .OrderByDescending(x => x.Ingreso) // El que más dinero dejó primero
-                .Take(5) // Solo el Top 5
+                .OrderByDescending(x => x.Ingreso)
+                .Take(5)
                 .ToListAsync();
 
             return Ok(top);
         }
 
-
-        [Authorize]
         [HttpGet("rentabilidad-hoy")]
         public async Task<IActionResult> GetRentabilidadHoy()
         {
@@ -284,8 +279,6 @@ namespace PymeMaster.HttpApi.Controllers
 
             var hoy = DateTime.Today;
 
-            // Traemos los detalles incluyendo el Producto (para el costo) 
-            // y la Venta (para la fecha y el estado)
             var detallesHoy = await _context.SaleDetails
                 .Include(d => d.Product)
                 .Include(d => d.Sale)
@@ -295,10 +288,7 @@ namespace PymeMaster.HttpApi.Controllers
                 .ToListAsync();
 
             decimal totalVenta = detallesHoy.Sum(d => d.Cantidad * d.PrecioUnitario);
-
-            // Calculamos el costo real usando la propiedad PrecioCosto que añadimos al Producto
             decimal totalCosto = detallesHoy.Sum(d => d.Cantidad * (d.Product?.PrecioCosto ?? 0));
-
             decimal ganancia = totalVenta - totalCosto;
 
             return Ok(new
