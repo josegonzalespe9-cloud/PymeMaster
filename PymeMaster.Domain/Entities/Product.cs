@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text;
 
@@ -12,5 +12,6 @@ namespace PymeMaster.Domain.Entities
         public decimal PrecioVenta { get; set; }
         public decimal StockActual { get; set; }
         public string UnidadMedida { get; set; } = "NIU";
+        public bool IsDeleted { get; set; } = false;
     }
 }

@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using PymeMaster.Domain.Entities;
@@ -26,7 +26,7 @@ namespace PymeMaster.HttpApi.Controllers
         public async Task<ActionResult<IEnumerable<Product>>> GetProducts()
         {
             // El Middleware atrapará cualquier error de conexión a la BD
-            return await _context.Products.ToListAsync();
+            return await _context.Products.Where(p => !p.IsDeleted).ToListAsync();
         }
 
         // ==========================================
@@ -97,7 +97,7 @@ namespace PymeMaster.HttpApi.Controllers
 
             if (product == null) return NotFound("El producto que intenta eliminar no existe.");
 
-            _context.Products.Remove(product);
+            product.IsDeleted = true;
             await _context.SaveChangesAsync();
 
             return NoContent();

@@ -1,13 +1,16 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using PymeMaster.Domain.Entities;
 using PymeMaster.Domain.Interfaces; // Importante para reconocer la interfaz
+using PymeMaster.Application.Interfaces; // Para IApplicationDbContext
 using System.Linq;
 
 namespace PymeMaster.Infrastructure
 {
-    public class ApplicationDbContext : DbContext
+    public class ApplicationDbContext : DbContext, IApplicationDbContext
     {
         private readonly ITenantService _tenantService;
+
+        public Guid CurrentTenantId => _tenantService.GetTenantId();
 
         // 🚀 CORRECCIÓN: El constructor ahora recibe ITenantService
         public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options, ITenantService tenantService)
@@ -23,6 +26,7 @@ namespace PymeMaster.Infrastructure
         public DbSet<Sale> Sales { get; set; }
         public DbSet<SaleDetail> SaleDetails { get; set; }
         public DbSet<Customer> Customers { get; set; }
+        public DbSet<Kardex> Kardexes { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -50,14 +54,13 @@ namespace PymeMaster.Infrastructure
             }
 
             // 4. 🛡️ FILTRO GLOBAL DE SEGURIDAD (DINÁMICO)
-            // Ya no usamos el ID simulado. Obtenemos el ID del usuario actual.
-            var currentTenantId = _tenantService.GetTenantId();
-
-            modelBuilder.Entity<Product>().HasQueryFilter(p => p.TenantId == currentTenantId);
-            modelBuilder.Entity<Sale>().HasQueryFilter(s => s.TenantId == currentTenantId);
-            modelBuilder.Entity<SaleDetail>().HasQueryFilter(sd => sd.TenantId == currentTenantId);
-            modelBuilder.Entity<Customer>().HasQueryFilter(c => c.TenantId == currentTenantId);
-            modelBuilder.Entity<Series>().HasQueryFilter(sr => sr.TenantId == currentTenantId);
+            // Filtro dinámico basado en la propiedad CurrentTenantId de la instancia del DbContext
+            modelBuilder.Entity<Product>().HasQueryFilter(p => p.TenantId == CurrentTenantId);
+            modelBuilder.Entity<Sale>().HasQueryFilter(s => s.TenantId == CurrentTenantId);
+            modelBuilder.Entity<SaleDetail>().HasQueryFilter(sd => sd.TenantId == CurrentTenantId);
+            modelBuilder.Entity<Customer>().HasQueryFilter(c => c.TenantId == CurrentTenantId);
+            modelBuilder.Entity<Series>().HasQueryFilter(sr => sr.TenantId == CurrentTenantId);
+            modelBuilder.Entity<Kardex>().HasQueryFilter(k => k.TenantId == CurrentTenantId);
 
             // 5. REGLAS DE INTEGRIDAD (Opcional pero recomendado para tu Salud Mental)
             // Evita borrar un producto si ya tiene ventas registradas.
@@ -66,6 +69,42 @@ namespace PymeMaster.Infrastructure
                 .WithMany()
                 .HasForeignKey(d => d.ProductId)
                 .OnDelete(DeleteBehavior.Restrict);
+        }
+
+        public override int SaveChanges()
+        {
+            ApplyTenantId();
+            return base.SaveChanges();
+        }
+
+        public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+        {
+            ApplyTenantId();
+            return base.SaveChangesAsync(cancellationToken);
+        }
+
+        private void ApplyTenantId()
+        {
+            var tenantId = CurrentTenantId;
+
+            // Evitamos asignar si no hay un TenantId en el contexto (ej. migraciones, seeding, login)
+            if (tenantId == Guid.Empty) return;
+
+            foreach (var entry in ChangeTracker.Entries())
+            {
+                if (entry.State == EntityState.Added)
+                {
+                    var tenantIdProperty = entry.Properties.FirstOrDefault(p => p.Metadata.Name == "TenantId");
+                    if (tenantIdProperty != null && tenantIdProperty.Metadata.ClrType == typeof(Guid))
+                    {
+                        var currentValue = (Guid)tenantIdProperty.CurrentValue!;
+                        if (currentValue == Guid.Empty)
+                        {
+                            tenantIdProperty.CurrentValue = tenantId;
+                        }
+                    }
+                }
+            }
         }
     }
 }

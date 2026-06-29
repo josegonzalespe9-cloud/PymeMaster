@@ -1,0 +1,173 @@
+/* Custom Theme - PymeMaster (WCAG 2.1 Compliant Slate Palette) */
+
+body {
+    background-color: #0f172a !important;
+    color: #f8fafc !important;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+}
+
+/* Sidebar Navigation */
+.sidebar {
+    background-color: #1e293b !important;
+    height: 100vh;
+    border-right: 1px solid #334155 !important;
+    position: fixed;
+    width: 16.6%;
+    z-index: 1000;
+}
+
+.main-content {
+    margin-left: 17%;
+}
+
+.nav-link {
+    color: #cbd5e1 !important;
+    transition: all 0.25s ease-in-out;
+    padding: 12px 15px;
+    cursor: pointer;
+    border-radius: 8px;
+    margin-bottom: 5px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
+}
+
+.nav-link:hover, .nav-link.active {
+    color: #f8fafc !important;
+    background-color: #38bdf8 !important;
+}
+
+.nav-link.text-danger {
+    color: #f87171 !important;
+}
+.nav-link.text-danger:hover {
+    background-color: rgba(248, 113, 113, 0.15) !important;
+    color: #f87171 !important;
+}
+
+/* Cards and Panels */
+.card {
+    border-radius: 12px;
+    background-color: #1e293b !important;
+    border: 1px solid #334155 !important;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
+}
+
+/* Table Styling */
+.table {
+    color: #f8fafc !important;
+}
+
+.table-dark {
+    --bs-table-bg: #1e293b !important;
+    --bs-table-border-color: #334155 !important;
+    --bs-table-hover-bg: #334155 !important;
+}
+
+/* Modals */
+.modal-content {
+    background-color: #1e293b !important;
+    border: 1px solid #38bdf8 !important;
+    color: #f8fafc !important;
+    border-radius: 14px;
+}
+
+.modal-header, .modal-footer {
+    border-color: #334155 !important;
+}
+
+/* Inputs and Forms */
+.form-control, .form-select {
+    background-color: #1e293b !important;
+    color: #f8fafc !important;
+    border: 1px solid #475569 !important;
+    border-radius: 8px;
+    transition: border-color 0.25s ease-in-out, box-shadow 0.25s ease-in-out !important;
+}
+
+.form-control:focus, .form-select:focus {
+    background-color: #1e293b !important;
+    color: #f8fafc !important;
+    border-color: #38bdf8 !important;
+    outline: 0 !important;
+    box-shadow: 0 0 0 0.25rem rgba(56, 189, 248, 0.25) !important;
+}
+
+label, .form-label {
+    color: #f8fafc !important;
+    font-weight: 700 !important;
+    margin-top: 10px;
+    display: block;
+}
+
+/* Typography and branding */
+.text-info {
+    color: #38bdf8 !important;
+}
+
+.text-success {
+    color: #34d399 !important;
+}
+
+.text-warning {
+    color: #fbbf24 !important;
+}
+
+/* Logo pulse effects */
+.logo-container-pro {
+    transition: all 0.4s ease-in-out;
+    cursor: pointer;
+}
+
+.logo-container-pro:hover {
+    border-color: #fff !important;
+}
+
+/* Sidebar Logo specific styling */
+.sidebar .logo-container-pro {
+    width: 60px !important;
+    height: 60px !important;
+    max-width: 60px !important;
+    margin: 0 auto;
+    border-radius: 50%;
+    border: 2px solid #38bdf8;
+    box-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: #0f172a;
+}
+.sidebar .logo-image-pro {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover !important;
+}
+
+/* Global button overrides */
+.btn-info {
+    background-color: #38bdf8 !important;
+    border: none !important;
+    color: #0f172a !important;
+    font-weight: bold !important;
+    transition: all 0.3s ease !important;
+}
+.btn-info:hover {
+    background-color: #0ea5e9 !important;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(56, 189, 248, 0.3);
+}
+
+.btn-primary {
+    background-color: #38bdf8 !important;
+    border: none !important;
+    color: #0f172a !important;
+    font-weight: bold !important;
+    transition: all 0.3s ease !important;
+}
+.btn-primary:hover {
+    background-color: #0ea5e9 !important;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(56, 189, 248, 0.3);
+}

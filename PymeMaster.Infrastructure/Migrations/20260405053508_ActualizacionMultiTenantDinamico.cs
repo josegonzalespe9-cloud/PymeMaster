@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
@@ -10,9 +10,9 @@ namespace PymeMaster.Infrastructure.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropForeignKey(
+            /*migrationBuilder.DropForeignKey(
                 name: "FK_SaleDetails_Products_ProductId",
-                table: "SaleDetails");
+                table: "SaleDetails");*/
 
             migrationBuilder.AddForeignKey(
                 name: "FK_SaleDetails_Products_ProductId",

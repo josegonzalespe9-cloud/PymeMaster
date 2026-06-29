@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
@@ -10,84 +10,31 @@
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.1/build/qrcode.min.js"></script>
     <link rel="icon" type="image/png" href="assets/img/favicon.svg">
-
+    <link href="css/custom-theme.css" rel="stylesheet">
 
     <style>
-        /* --- 1. BASE Y SIDEBAR --- */
-        body {
-            background-color: #121212;
-            color: white;
-            font-family: 'Segoe UI', sans-serif;
-        }
-
-        .sidebar {
-            background-color: #1e1e1e;
-            height: 100vh;
-            border-right: 1px solid #333;
-            position: fixed;
-            width: 16.6%;
-        }
-
-        .main-content {
-            margin-left: 17%;
-        }
-
-        .card {
-            background-color: #1e1e1e;
-            border: 1px solid #444;
-            border-radius: 12px;
-        }
-
-        /* --- 2. CONTRASTE EXTREMO PARA LABELS (REGLA DE ORO) --- */
-        label, .form-label, .text-muted, .h5, h5 {
-            color: #ffffff !important;
-            opacity: 1 !important;
-            font-weight: 700 !important;
-        }
-
-        /* Estilo para los placeholders (el texto dentro del input) */
-        ::placeholder {
-            color: #aaaaaa !important;
-            opacity: 1;
-        }
-
-        .text-info {
-            color: #00d4ff !important;
-        }
-
-        .text-success {
-            color: #00ff88 !important;
-        }
-
-        /* --- 3. INPUTS Y RESULTADOS --- */
-        .form-control, .form-select {
-            background-color: #2b2b2b !important;
-            color: #ffffff !important;
-            border: 1px solid #555 !important;
-        }
-
         .product-item {
-            border-bottom: 1px solid #333;
+            border-bottom: 1px solid #334155;
             transition: 0.2s;
             cursor: pointer;
         }
 
-            .product-item:hover {
-                background-color: #333;
-            }
+        .product-item:hover {
+            background-color: #334155;
+        }
 
         /* --- 4. CARRITO --- */
         .cart-item {
-            border-bottom: 1px solid #444;
+            border-bottom: 1px solid #334155;
             padding: 12px 0;
-            color: white !important;
+            color: #f8fafc !important;
         }
 
         #totalVenta {
-            color: #00d4ff;
+            color: #38bdf8;
             font-size: 2.2rem;
             font-weight: 900;
-            text-shadow: 0 0 10px rgba(0,212,255,0.4);
+            text-shadow: 0 0 10px rgba(56,189,248,0.4);
         }
     </style>
 </head>
@@ -97,24 +44,33 @@
         <div class="row">
             <nav class="col-md-2 sidebar p-3 d-none d-md-block">
                 <div class="text-center mb-4">
-                    <h4 class="fw-bold text-info">GOD FIRST</h4>
-                    <small class="text-white-50">SISTEMA DE VENTAS</small>
+                    <div class="logo-container-pro">
+                        <img id="imgLogoSidebar" src="assets/img/logo-godfirst.png" class="logo-image-pro" alt="GOD FIRST" onerror="this.src='https://via.placeholder.com/60?text=GF'">
+                    </div>
+                    <h4 class="fw-bold text-info mt-2">GOD FIRST</h4>
+                    <small class="text-white-50">SISTEMA PYMEMASTER</small>
                 </div>
                 <ul class="nav flex-column">
                     <li class="nav-item">
-                        <a class="nav-link text-white mb-2 rounded" href="dashboard.html">📊 Dashboard</a>
+                        <a class="nav-link mb-2 rounded" href="dashboard.html">📊 Dashboard</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link active bg-primary text-white mb-2 rounded" href="#">🛒 Nueva Venta</a>
+                        <a class="nav-link active mb-2 rounded" href="#">🛒 Nueva Venta</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link text-white mb-2 rounded" href="dashboard.html">📦 Inventario</a>
+                        <a class="nav-link mb-2 rounded" href="dashboard.html?sec=inventario">📦 Inventario</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link text-white mb-2 rounded" href="clientes.html">👥 Clientes (CRM)</a>
+                        <a class="nav-link mb-2 rounded" href="clientes.html">👥 Clientes (CRM)</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link text-white mb-2 rounded" href="dashboard.html">⚠️ Stock Crítico</a>
+                        <a class="nav-link mb-2 rounded" href="dashboard.html?sec=stock-critico">⚠️ Stock Crítico</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link mb-2 rounded" href="notas.html">📝 Notas Emitidas</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link mb-2 rounded" href="guias.html">🚚 Guías de Remisión</a>
                     </li>
                     <li class="nav-item"><hr class="border-secondary"></li>
                     <li class="nav-item">
@@ -191,12 +147,23 @@
                         </div>
                         <div class="modal-body">
                             <div class="mb-3">
+                                <label class="form-label">Tipo de Documento</label>
+                                <select id="regTipoDoc" class="form-select bg-dark text-white border-secondary" required>
+                                    <option value="DNI">DNI (8 dígitos)</option>
+                                    <option value="RUC">RUC (11 dígitos)</option>
+                                </select>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Número de Documento</label>
+                                <input type="text" id="regDocumento" class="form-control bg-dark text-white border-secondary" placeholder="Ingrese número..." required>
+                            </div>
+                            <div class="mb-3">
                                 <label class="form-label">Nombre o Razón Social</label>
-                                <input type="text" id="regNombre" class="form-control bg-dark text-white border-secondary" placeholder="Ej: José Pérez">
+                                <input type="text" id="regNombre" class="form-control bg-dark text-white border-secondary" placeholder="Ej: José Pérez" required>
                             </div>
                             <div class="mb-3">
                                 <label class="form-label">Dirección (Opcional)</label>
-                                <input type="text" id="regDireccion" class="form-control bg-dark text-white border-secondary">
+                                <input type="text" id="regDireccion" class="form-control bg-dark text-white border-secondary" placeholder="Dirección completa...">
                             </div>
                         </div>
                         <div class="modal-footer border-secondary">
@@ -217,7 +184,7 @@
         // ==========================================
         // 1. VARIABLES GLOBALES Y CONFIGURACIÓN
         // ==========================================
-        const API_BASE_URL = 'https://localhost:7264/api';
+        const API_BASE_URL = '/api';
         let todosLosProductos = [];
         let carrito = JSON.parse(localStorage.getItem('carrito_pyme')) || [];
         let clienteSeleccionado = null;
@@ -402,9 +369,22 @@
                         confirmButtonText: 'Sí, registrar'
                     }).then((result) => {
                         if (result.isConfirmed && modalClienteObj) {
-                            // Pre-cargamos el documento en el modal de registro
+                            // Pre-cargamos el documento y tipo en el modal de registro
                             const regDoc = document.getElementById('regDocumento');
+                            const regTipo = document.getElementById('regTipoDoc');
+                            const regNombre = document.getElementById('regNombre');
+                            const regDireccion = document.getElementById('regDireccion');
+                            
+                            if (regNombre) regNombre.value = "";
+                            if (regDireccion) regDireccion.value = "";
                             if (regDoc) regDoc.value = doc;
+                            if (regTipo) {
+                                if (doc.length === 11) {
+                                    regTipo.value = 'RUC';
+                                } else {
+                                    regTipo.value = 'DNI';
+                                }
+                            }
                             modalClienteObj.show();
                         }
                     });
@@ -412,11 +392,19 @@
             }
 
             async function guardarClienteRapido() {
+                const tipoDoc = document.getElementById('regTipoDoc').value;
+                const documento = document.getElementById('regDocumento').value.trim();
                 const nombre = document.getElementById('regNombre').value.trim();
-                const documento = document.getElementById('docCliente').value.trim();
                 const direccion = document.getElementById('regDireccion').value.trim();
 
-                if (!nombre) return Swal.fire('Error', 'El nombre es obligatorio', 'error');
+                if (!documento) return Swal.fire('Error', 'El número de documento es obligatorio', 'error');
+                if (tipoDoc === 'DNI' && documento.length !== 8) {
+                    return Swal.fire('Error', 'El DNI debe tener exactamente 8 dígitos', 'error');
+                }
+                if (tipoDoc === 'RUC' && documento.length !== 11) {
+                    return Swal.fire('Error', 'El RUC debe tener exactamente 11 dígitos', 'error');
+                }
+                if (!nombre) return Swal.fire('Error', 'El nombre o razón social es obligatorio', 'error');
 
                 const nuevo = {
                     documento: documento,
@@ -434,11 +422,12 @@
                     if (data) {
                         clienteSeleccionado = data;
                         document.getElementById('nombreCliente').innerHTML = `<b class="text-success">✅ ${data.nombreRazonSocial}</b>`;
+                        document.getElementById('docCliente').value = documento;
                         if (modalClienteObj) modalClienteObj.hide();
                         Swal.fire('¡Éxito!', 'Cliente registrado', 'success');
                     }
                 } catch (e) {
-                    Swal.fire('Error', 'No se pudo guardar el cliente', 'error');
+                    Swal.fire('Error', e.message || 'No se pudo guardar el cliente', 'error');
                 }
             }
 
@@ -447,8 +436,37 @@
             async function finalizarVenta() {
                 if (carrito.length === 0) return Swal.fire('Carrito vacío', '', 'warning');
 
+                const tipoCompSelect = document.getElementById('tipoComprobante').value;
+                const documentoCliente = document.getElementById('docCliente').value ? document.getElementById('docCliente').value.trim() : "";
+
+                // 🛡️ CANDADO INVIOLABLE TRIBUTARIO (SUNAT)
+                if (tipoCompSelect === 'Factura' || tipoCompSelect === '2' || tipoCompSelect.toString().toLowerCase().includes('factura')) {
+                    if (!documentoCliente || documentoCliente === "" || documentoCliente === '00000000' || documentoCliente.length !== 11) {
+                        Swal.fire({
+                            title: 'Validación de Comprobante',
+                            text: 'Según la normativa de SUNAT, las Facturas Electrónicas requieren obligatoriamente un número de RUC de 11 dígitos y una Razón Social válida.',
+                            icon: 'warning',
+                            confirmButtonColor: '#38bdf8'
+                        });
+                        return; // BLOQUEO INMEDIATO
+                    }
+
+                    if (!clienteSeleccionado || 
+                        clienteSeleccionado.documento === '00000000' || 
+                        clienteSeleccionado.Documento === '00000000' ||
+                        (clienteSeleccionado.documento || clienteSeleccionado.Documento || '').toString().trim() !== documentoCliente) {
+                        Swal.fire({
+                            title: 'Validación de Comprobante',
+                            text: 'Según la normativa de SUNAT, las Facturas Electrónicas requieren obligatoriamente un número de RUC de 11 dígitos y una Razón Social válida.',
+                            icon: 'warning',
+                            confirmButtonColor: '#38bdf8'
+                        });
+                        return; // BLOQUEO INMEDIATO
+                    }
+                }
+
                 const ventaPost = {
-                    tipoComprobante: document.getElementById('tipoComprobante').value,
+                    tipoComprobante: tipoCompSelect,
                     customerId: clienteSeleccionado ? clienteSeleccionado.id : null,
                     details: carrito.map(i => ({
                         productId: i.id,
@@ -467,17 +485,27 @@
                     });
 
                     if (data) {
+                        const id = data.id || data.Id;
                         Swal.fire({
                             title: '¡Venta Exitosa!',
                             html: `Comprobante: <b class="text-info">${data.documento}</b><br>Cliente: ${data.clienteNombre}`,
                             icon: 'success',
                             showDenyButton: true,
-                            confirmButtonText: '🖨️ Ticket PDF',
+                            confirmButtonText: '🖨️ Imprimir Ticket',
                             denyButtonText: '📱 WhatsApp'
                         }).then((result) => {
-                            if (result.isConfirmed) generarTicketPDF(data);
+                            if (result.isConfirmed) {
+                                if (id) {
+                                    window.open(`/api/sales/${id}/pdf`, '_blank');
+                                }
+                            }
                             else if (result.isDenied) {
-                                const msg = `*GOD FIRST*%0AComprobante: ${data.documento}%0ATotal: S/ ${data.totalVenta.toFixed(2)}`;
+                                const totalFormatted = parseFloat(data.totalVenta || 0).toFixed(2);
+                                const textoOriginal = `🛒 *¡Hola! Gracias por tu compra en GOD FIRST*\n\n` +
+                                                      `🧾 *Comprobante:* ${data.documento}\n` +
+                                                      `💰 *Total a Pagar:* S/ ${totalFormatted}\n\n` +
+                                                      `🌐 _Puedes consultar tu comprobante electrónico de forma segura ingresando a nuestro portal._`;
+                                const msg = encodeURIComponent(textoOriginal);
                                 window.open(`https://wa.me/?text=${msg}`, '_blank');
                             }
                         });
@@ -495,92 +523,10 @@
                 }
             }
 
-            async function generarTicketPDF(venta) {
-                try {
-                    const { jsPDF } = window.jspdf;
-                    // Ajustamos el alto dinámicamente si hay muchos productos (opcional) o mantenemos el fijo
-                    const doc = new jsPDF({ unit: "mm", format: [58, 160] });
-                    let y = 10;
-
-                    // --- 1. ENCABEZADO ---
-                    doc.setFont("helvetica", "bold").setFontSize(11);
-                    doc.text("GOD FIRST", 29, y, { align: "center" });
-
-                    y += 6;
-                    doc.setFontSize(7).setFont("helvetica", "normal");
-                    doc.text(`DOC: ${venta.documento || '---'}`, 5, y);
-                    y += 4;
-                    doc.text(`FECHA: ${venta.fecha || '---'}`, 5, y);
-
-                    // --- 2. DATOS DEL CLIENTE ---
-                    y += 4;
-                    // Limitamos el nombre del cliente para que no se salga de la línea
-                    const nombreCliente = (venta.clienteNombre || "VARIOS").substring(0, 25);
-                    doc.text(`CLIENTE: ${nombreCliente}`, 5, y);
-                    y += 4;
-                    doc.text(`DNI/RUC: ${venta.clienteDoc || '---'}`, 5, y);
-                    y += 4;
-                    doc.text(`VENDEDOR: ${venta.vendedor || 'Sistema'}`, 5, y);
-
-                    // --- 3. SEPARADOR Y CABECERA TABLA ---
-                    y += 3;
-                    doc.line(5, y, 53, y);
-                    y += 4;
-                    doc.setFont("helvetica", "bold");
-                    // Alineación manual por columnas
-                    doc.text("CANT", 5, y);
-                    doc.text("PRODUCTO", 15, y);
-                    doc.text("TOTAL", 53, y, { align: "right" });
-
-                    y += 3;
-                    doc.line(5, y, 53, y);
-                    y += 4;
-                    doc.setFont("helvetica", "normal");
-
-                    // --- 4. DETALLES DE PRODUCTOS ---
-                    // Verificamos si 'details' existe para evitar errores de undefined
-                    const items = venta.details || [];
-
-                    items.forEach(item => {
-                        const cant = item.cantidad || 0;
-                        const precio = parseFloat(item.precioUnitario || 0);
-                        const subtotal = (cant * precio).toFixed(2);
-
-                        // Truncamos el nombre del producto para que no choque con el total
-                        const nombre = (item.nombreProducto || "Producto").substring(0, 18);
-
-                        doc.text(`${cant}`, 5, y);
-                        doc.text(nombre, 15, y);
-                        doc.text(`S/ ${subtotal}`, 53, y, { align: "right" });
-
-                        y += 4;
-
-                        // Si el ticket es muy largo, podrías añadir lógica de nueva página aquí
-                    });
-
-                    // --- 5. TOTALES ---
-                    y += 2;
-                    doc.line(5, y, 53, y);
-                    y += 6;
-
-                    doc.setFontSize(9).setFont("helvetica", "bold");
-                    // Aseguramos que el total venta sea número
-                    const totalFinal = parseFloat(venta.totalVenta || 0).toFixed(2);
-                    doc.text(`TOTAL: S/ ${totalFinal}`, 53, y, { align: "right" });
-
-                    // --- 6. PIE DE PÁGINA ---
-                    y += 10;
-                    doc.setFontSize(7).setFont("helvetica", "normal");
-                    doc.text("¡Gracias por su compra!", 29, y, { align: "center" });
-                    y += 4;
-                    doc.text("GOD FIRST - Lima, Perú", 29, y, { align: "center" });
-
-                    // Abrir en pestaña nueva
-                    window.open(doc.output('bloburl'), '_blank');
-
-                } catch (e) {
-                    console.error("❌ Error PDF:", e);
-                    Swal.fire('Error PDF', 'No se pudo generar el archivo. Revisa la consola.', 'error');
+            function generarTicketTermico80mm(venta) {
+                const saleId = venta.id || venta.Id;
+                if (saleId) {
+                    window.open(`/api/sales/${saleId}/pdf`, '_blank');
                 }
             }
 

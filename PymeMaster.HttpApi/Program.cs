@@ -6,6 +6,14 @@ using System.Text;
 using PymeMaster.HttpApi.Hubs;
 using PymeMaster.Domain.Interfaces;
 using PymeMaster.HttpApi.Services;
+using PymeMaster.Application.Interfaces;
+using PymeMaster.Application.Services;
+using PymeMaster.Infrastructure.FacturacionElectronica;
+using QuestPDF.Infrastructure;
+using PymeMaster.Infrastructure.Tickets;
+
+// Configurar licencia comunitaria de QuestPDF
+QuestPDF.Settings.License = LicenseType.Community;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -22,12 +30,30 @@ builder.Services.AddHttpContextAccessor();
 // Registro del Servicio de Tenant (Scoped: vive lo que dura la petición)
 builder.Services.AddScoped<ITenantService, TenantService>();
 
+// Registro del Servicio de Aplicación de Ventas
+builder.Services.AddScoped<ISaleAppService, SaleAppService>();
+
+// Registro del Servicio de Aplicación de Clientes
+builder.Services.AddScoped<ICustomerAppService, CustomerAppService>();
+
+// Registro del Servicio de Aplicación de Notas (Crédito y Débito)
+builder.Services.AddScoped<INotaAppService, NotaAppService>();
+
+// Registro del Servicio de Integración con la SUNAT (Facturación Electrónica UBL 2.1)
+builder.Services.AddScoped<ISunatApiService, SunatApiService>();
+
+// Registro del Servicio de Generación de Tickets PDF nativo
+builder.Services.AddScoped<ITicketPdfService, TicketPdfService>();
+
 // ==========================================
 // 2. BASE DE DATOS
 // ==========================================
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlServer(connectionString));
+
+// Registro de la correspondencia de la interfaz IApplicationDbContext con ApplicationDbContext
+builder.Services.AddScoped<IApplicationDbContext>(provider => provider.GetRequiredService<ApplicationDbContext>());
 
 // ==========================================
 // 3. AUTENTICACIÓN (JWT + COOKIES + SIGNALR)
@@ -112,5 +138,12 @@ app.UseAuthorization();
 // ==========================================
 app.MapHub<SalesHub>("/salesHub");
 app.MapControllers();
+
+// Seeding de base de datos
+using (var scope = app.Services.CreateScope())
+{
+    var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+    await DbSeeder.SeedAsync(context);
+}
 
 app.Run();

@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
@@ -6,6 +6,9 @@ using PymeMaster.Domain.Entities;
 using PymeMaster.HttpApi.Hubs;
 using PymeMaster.Infrastructure;
 using System.Security.Claims;
+using PymeMaster.Application.Interfaces;
+using PymeMaster.Application.DTOs;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace PymeMaster.HttpApi.Controllers
 {
@@ -16,11 +19,22 @@ namespace PymeMaster.HttpApi.Controllers
     {
         private readonly ApplicationDbContext _context;
         private readonly IHubContext<SalesHub> _hubContext;
+        private readonly ISaleAppService _saleAppService;
+        private readonly ISunatApiService _sunatApiService;
+        private readonly IServiceProvider _serviceProvider;
 
-        public SalesController(ApplicationDbContext context, IHubContext<SalesHub> hubContext)
+        public SalesController(
+            ApplicationDbContext context, 
+            IHubContext<SalesHub> hubContext, 
+            ISaleAppService saleAppService, 
+            ISunatApiService sunatApiService,
+            IServiceProvider serviceProvider)
         {
             _context = context;
             _hubContext = hubContext;
+            _saleAppService = saleAppService;
+            _sunatApiService = sunatApiService;
+            _serviceProvider = serviceProvider;
         }
 
         // ==========================================
@@ -29,9 +43,28 @@ namespace PymeMaster.HttpApi.Controllers
         [HttpPost("generar-venta-formal")]
         public async Task<IActionResult> GenerarVenta([FromBody] Sale ventaRequest)
         {
-            // Mantenemos el 'using' de la transacción. 
-            // Si ocurre una excepción, el 'using' se encarga del Rollback automático al liberar el objeto si no hubo Commit.
-            using var transaction = await _context.Database.BeginTransactionAsync();
+            try
+            {
+                if (ventaRequest == null) return BadRequest("La solicitud de venta no puede ser nula.");
+
+                if (ventaRequest.TipoComprobante == "Factura")
+                {
+                    if (ventaRequest.CustomerId == null || ventaRequest.CustomerId == Guid.Empty)
+                    {
+                        return BadRequest("Según la normativa de SUNAT, las Facturas Electrónicas requieren obligatoriamente un número de RUC de 11 dígitos y una Razón Social válida.");
+                    }
+
+                    var customer = await _context.Customers.FindAsync(ventaRequest.CustomerId);
+                    if (customer == null || customer.Documento == "00000000" || customer.Documento.Length != 11)
+                    {
+                        return BadRequest("Según la normativa de SUNAT, las Facturas Electrónicas requieren obligatoriamente un número de RUC de 11 dígitos y una Razón Social válida.");
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                return BadRequest($"Error de validación tributaria: {ex.Message}");
+            }
 
             // 1. Extraer datos de sesión
             var nombreVendedor = User.FindFirst(ClaimTypes.Name)?.Value ?? "Sistema";
@@ -39,75 +72,49 @@ namespace PymeMaster.HttpApi.Controllers
             if (string.IsNullOrEmpty(tenantIdClaim)) return BadRequest("Sesión inválida.");
             var currentTenantId = Guid.Parse(tenantIdClaim);
 
-            // 2. Configuración de numeración
-            var numeracion = await _context.Series
-                .FirstOrDefaultAsync(s => s.TipoDocumento == ventaRequest.TipoComprobante);
+            var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            var userId = string.IsNullOrEmpty(userIdClaim) ? Guid.Empty : Guid.Parse(userIdClaim);
 
-            if (numeracion == null) return BadRequest("Configuración de serie no encontrada.");
-
-            // 3. Preparar cabecera de la venta
-            ventaRequest.Id = Guid.NewGuid();
-            ventaRequest.TenantId = currentTenantId;
-            ventaRequest.UserId = Guid.Parse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? Guid.Empty.ToString());
-            ventaRequest.Vendedor = nombreVendedor;
-            ventaRequest.FechaEmision = DateTime.Now;
-            ventaRequest.Serie = numeracion.Serie;
-
-            numeracion.UltimoCorrelativo++;
-            ventaRequest.Correlativo = numeracion.UltimoCorrelativo;
-            ventaRequest.EstadoSUNAT = "Pendiente";
-
-            decimal acumuladoTotal = 0;
-
-            // 4. Procesar detalles y stock
-            foreach (var detalle in ventaRequest.Details)
+            try
             {
-                var producto = await _context.Products.FindAsync(detalle.ProductId);
-                if (producto == null) return BadRequest($"Producto con ID {detalle.ProductId} no existe.");
+                // 2. Invocar el servicio de aplicación
+                var result = await _saleAppService.GenerarVentaAsync(ventaRequest, currentTenantId, userId, nombreVendedor);
 
-                if (producto.StockActual < detalle.Cantidad)
-                    return BadRequest($"Stock insuficiente para {producto.Nombre}.");
+                // 2.1 Enviar a la SUNAT de forma asíncrona en segundo plano
+                var localServiceProvider = _serviceProvider;
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        var threadTenantId = currentTenantId; // Captura explícita
+                        using var scope = localServiceProvider.CreateScope();
+                        var sunatService = scope.ServiceProvider.GetRequiredService<ISunatApiService>();
+                        await sunatService.EnviarComprobanteSunatAsync(ventaRequest.Id);
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.WriteLine($"⚠️ Error al enviar comprobante a la SUNAT en segundo plano: {ex.Message}");
+                    }
+                });
 
-                detalle.Id = Guid.NewGuid();
-                detalle.SaleId = ventaRequest.Id;
-                detalle.PrecioUnitario = producto.PrecioVenta;
-                detalle.TenantId = currentTenantId;
+                // 3. Notificar a SignalR en caso de éxito
+                await _hubContext.Clients.All.SendAsync("UpdateSalesDashboard");
 
-                producto.StockActual -= detalle.Cantidad;
-                acumuladoTotal += (detalle.Cantidad * detalle.PrecioUnitario);
+                // 4. Retornar el DTO mapeado
+                return Ok(result);
             }
-
-            ventaRequest.TotalVenta = acumuladoTotal;
-            ventaRequest.TotalIGV = acumuladoTotal * 0.18m / 1.18m;
-
-            _context.Sales.Add(ventaRequest);
-            await _context.SaveChangesAsync();
-            await transaction.CommitAsync(); // 🛡️ Todo salió bien, guardamos definitivamente.
-
-            // 5. Notificar a SignalR
-            await _hubContext.Clients.All.SendAsync("UpdateSalesDashboard");
-
-            // --- 🚀 RETORNO MAESTRO CON DATOS DEL CLIENTE ---
-            var ventaCompleta = await _context.Sales
-                .Include(s => s.Details).ThenInclude(d => d.Product)
-                .Include(s => s.Customer)
-                .Where(s => s.Id == ventaRequest.Id)
-                .Select(s => new {
-                    documento = $"{s.Serie}-{s.Correlativo:D8}",
-                    fecha = s.FechaEmision.ToString("dd/MM/yyyy HH:mm"),
-                    vendedor = s.Vendedor,
-                    totalVenta = s.TotalVenta,
-                    clienteNombre = s.Customer != null ? s.Customer.NombreRazonSocial : "Varios",
-                    clienteDoc = s.Customer != null ? s.Customer.Documento : "---",
-                    details = s.Details.Select(d => new {
-                        cantidad = d.Cantidad,
-                        nombreProducto = d.Product != null ? d.Product.Nombre : "Producto",
-                        precioUnitario = d.PrecioUnitario
-                    }).ToList()
-                })
-                .FirstOrDefaultAsync();
-
-            return Ok(ventaCompleta);
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, $"Error interno al generar la venta: {ex.Message}");
+            }
         }
 
         // ==========================================
@@ -226,6 +233,7 @@ namespace PymeMaster.HttpApi.Controllers
             var tenantId = Guid.Parse(tenantIdClaim);
 
             var venta = await _context.Sales
+                .Include(s => s.Customer)
                 .Include(s => s.Details)
                 .ThenInclude(d => d.Product)
                 .FirstOrDefaultAsync(s => s.Id == id && s.TenantId == tenantId);
@@ -238,6 +246,9 @@ namespace PymeMaster.HttpApi.Controllers
                 fecha = venta.FechaEmision.ToString("dd/MM/yyyy HH:mm"),
                 total = venta.TotalVenta,
                 tipo = venta.TipoComprobante,
+                clienteNombre = venta.Customer?.NombreRazonSocial ?? "VARIOS",
+                clienteDoc = venta.Customer?.Documento ?? "00000000",
+                vendedor = venta.Vendedor ?? "Sistema",
                 productos = venta.Details.Select(d => new {
                     nombre = d.Product?.Nombre ?? "Producto no encontrado",
                     cantidad = d.Cantidad,
@@ -296,6 +307,32 @@ namespace PymeMaster.HttpApi.Controllers
                 totalCosto = totalCosto,
                 totalGanancia = ganancia
             });
+        }
+
+        // ==========================================
+        // 8. OBTENER COMPROBANTE EN PDF (80MM NATIVO)
+        // ==========================================
+        [HttpGet("{id}/pdf")]
+        public async Task<IActionResult> GetComprobantePdf(Guid id, [FromServices] ITicketPdfService ticketPdfService)
+        {
+            try
+            {
+                var pdfBytes = await ticketPdfService.GenerateTicketPdfAsync(id);
+                var fileName = $"ticket-{id}.pdf";
+                return File(pdfBytes, "application/pdf", fileName);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return Forbid(ex.Message);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(ex.Message);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, $"Error al generar el PDF del ticket: {ex.Message}");
+            }
         }
     }
 }

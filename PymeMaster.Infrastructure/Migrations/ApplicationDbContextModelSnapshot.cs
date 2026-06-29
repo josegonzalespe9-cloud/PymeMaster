@@ -50,6 +50,41 @@ namespace PymeMaster.Infrastructure.Migrations
                     b.ToTable("Customers");
                 });
 
+            modelBuilder.Entity("PymeMaster.Domain.Entities.Kardex", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Cantidad")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime>("FechaRegistro")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("StockAnterior")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("StockResultante")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("TipoMovimiento")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductId");
+
+                    b.ToTable("Kardexes");
+                });
+
             modelBuilder.Entity("PymeMaster.Domain.Entities.Product", b =>
                 {
                     b.Property<Guid>("Id")
@@ -58,6 +93,9 @@ namespace PymeMaster.Infrastructure.Migrations
 
                     b.Property<string>("CodigoBarras")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
 
                     b.Property<string>("Nombre")
                         .IsRequired()
@@ -263,6 +301,17 @@ namespace PymeMaster.Infrastructure.Migrations
                     b.HasIndex("TenantId");
 
                     b.ToTable("Users");
+                });
+
+            modelBuilder.Entity("PymeMaster.Domain.Entities.Kardex", b =>
+                {
+                    b.HasOne("PymeMaster.Domain.Entities.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Product");
                 });
 
             modelBuilder.Entity("PymeMaster.Domain.Entities.Sale", b =>

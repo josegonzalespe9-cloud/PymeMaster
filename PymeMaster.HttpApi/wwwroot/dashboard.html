@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
@@ -7,6 +7,7 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.1/build/qrcode.min.js"></script>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
@@ -16,53 +17,12 @@
         <script src="~/lib/jspdf/jspdf.umd.min.js"></script> -->
 
     <link rel="icon" type="image/png" href="assets/img/favicon.svg">
+    <link href="css/custom-theme.css" rel="stylesheet">
 
     <style>
-        /* 1. BASE Y SIDEBAR */
-        body {
-            background-color: #121212;
-            color: white;
-            font-family: 'Segoe UI', sans-serif;
-        }
-
-        .sidebar {
-            background-color: #1e1e1e;
-            height: 100vh;
-            border-right: 1px solid #333;
-            position: fixed;
-            width: 16.6%;
-            z-index: 1000;
-        }
-
-        .main-content {
-            margin-left: 17%;
-        }
-
-        .nav-link {
-            color: #ccc;
-            transition: 0.3s;
-            padding: 12px 15px;
-            cursor: pointer;
-            border-radius: 8px;
-            margin-bottom: 5px;
-        }
-
-            .nav-link:hover, .nav-link.active {
-                color: white !important;
-                background-color: #0d6efd;
-            }
-
-        /* 2. COMPONENTES (CARDS) */
-        .card {
-            border-radius: 10px;
-            background-color: #1e1e1e;
-            border: 1px solid #333;
-            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
-        }
-
         /* 3. ALTO CONTRASTE Y FUERZA BRUTA (VISIBILIDAD TOTAL) */
         #nombreUsuario, #nombreEmpresa, .card-title.text-info, .text-info {
-            color: #00d4ff !important;
+            color: #38bdf8 !important;
             font-weight: bold;
         }
 
@@ -74,59 +34,39 @@
         .text-white-50,
         small,
         .fw-bold {
-            color: #ffffff !important;
+            color: #f8fafc !important;
             opacity: 1 !important;
         }
 
         .card h2.fw-bold {
-            color: #ffffff !important;
-            text-shadow: 0 0 10px rgba(255, 255, 255, 0.2);
-        }
-
-        label, .form-label {
-            color: #ffffff !important;
-            font-weight: 700 !important;
-            margin-top: 10px;
-            display: block;
-        }
-
-        /* 4. MODAL */
-        #modalProducto .modal-content, .modal-content {
-            background-color: #1a1a1a !important;
-            border: 1px solid #0d6efd;
-        }
-
-        .form-control, .form-select {
-            background-color: #2b2b2b !important;
-            color: white !important;
-            border: 1px solid #444 !important;
+            color: #f8fafc !important;
+            text-shadow: 0 0 10px rgba(255, 255, 255, 0.1);
         }
 
         /* 5. OPTIMIZACIÓN DE TABLAS (ORDEN Y ALINEACIÓN) */
         .table {
             width: 100%;
             margin-bottom: 0;
-            /* Quitamos table-layout: fixed para que el nombre del producto respire */
         }
 
-            .table thead th {
-                color: #00d4ff !important;
-                border-bottom: 2px solid #333;
-                text-transform: uppercase;
-                font-size: 0.75rem;
-                letter-spacing: 1px;
-                padding: 15px 10px;
-                text-align: center;
-                background-color: #1a1a1a;
-            }
+        .table thead th {
+            color: #00d4ff !important;
+            border-bottom: 2px solid #333;
+            text-transform: uppercase;
+            font-size: 0.75rem;
+            letter-spacing: 1px;
+            padding: 15px 10px;
+            text-align: center;
+            background-color: #1a1a1a;
+        }
 
-            .table tbody td {
-                vertical-align: middle !important;
-                padding: 14px 10px !important;
-                border-bottom: 1px solid #2a2a2a;
-                white-space: nowrap;
-                text-align: center;
-            }
+        .table tbody td {
+            vertical-align: middle !important;
+            padding: 14px 10px !important;
+            border-bottom: 1px solid #2a2a2a;
+            white-space: nowrap;
+            text-align: center;
+        }
 
         /* Padding especial para columnas de dinero */
         .text-end {
@@ -140,41 +80,19 @@
             animation: fadeIn 0.3s ease-in-out;
         }
 
-            .seccion-modulo.activa {
-                display: block; /* Solo se muestra la que tenga esta clase */
-            }
+        .seccion-modulo.activa {
+            display: block; /* Solo se muestra la que tenga esta clase */
+        }
 
         @keyframes fadeIn {
             from {
                 opacity: 0;
                 transform: translateY(5px);
             }
-
             to {
                 opacity: 1;
                 transform: translateY(0);
             }
-        }
-
-        /* 7. ESTILIZACIÓN DEL LOGO (SOLUCIÓN RADICAL) */
-        .logo-container-pro {
-            display: block !important;
-            width: 80px !important; /* Tamaño fijo en el sidebar */
-            height: 80px !important;
-            margin: 10px auto !important;
-            border-radius: 50% !important;
-            border: 2px solid #00d4ff !important;
-            box-shadow: 0 0 15px rgba(0, 212, 255, 0.5);
-            overflow: hidden !important; /* ESTO ES LO QUE CORTA EL LOGO GIGANTE */
-            background-color: #1a1a1a;
-            position: relative;
-        }
-
-        .logo-image-pro {
-            width: 100% !important;
-            height: 100% !important;
-            object-fit: cover !important; /* Escala y corta automáticamente */
-            display: block !important;
         }
 
         /* Evitamos que el texto de la empresa se pegue */
@@ -209,24 +127,46 @@
     <div class="container-fluid">
         <div class="row">
             <nav class="col-md-2 sidebar p-3 d-none d-md-block">
-                <div class="text-center w-100">
+                <div class="text-center mb-4">
                     <div class="logo-container-pro">
-                        <img id="imgLogoSidebar" src="assets/img/logo-godfirst.png"
-                             class="logo-image-pro" alt="Logo">
+                        <img id="imgLogoSidebar" src="assets/img/logo-godfirst.png" class="logo-image-pro" alt="GOD FIRST" onerror="this.src='https://via.placeholder.com/60?text=GF'">
                     </div>
-                    <h5 id="sidebarEmpresaNombre" class="fw-bold text-info small">GOD FIRST</h5>
+                    <h4 class="fw-bold text-info mt-2">GOD FIRST</h4>
+                    <small class="text-white-50">SISTEMA PYMEMASTER</small>
                 </div>
-
-                <hr class="border-secondary">
-
                 <ul class="nav flex-column">
-                    <li class="nav-item"><a class="nav-link active mb-2 rounded" href="#" onclick="mostrarSeccion('dashboard')">📊 Dashboard</a></li>
-                    <li class="nav-item"><a class="nav-link mb-2 rounded" href="ventas.html">🛒 Nueva Venta</a></li>
-                    <li class="nav-item"><a class="nav-link mb-2 rounded" href="#" onclick="mostrarSeccion('inventario')">📦 Inventario</a></li>
-                    <li class="nav-item"><a class="nav-link text-white mb-2 rounded" href="clientes.html">👥 Clientes (CRM)</a></li>
+                    <li class="nav-item">
+                        <a class="nav-link mb-2 rounded" href="dashboard.html">📊 Dashboard</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link mb-2 rounded" href="ventas.html">🛒 Nueva Venta</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link mb-2 rounded" href="dashboard.html?sec=inventario">📦 Inventario</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link mb-2 rounded" href="clientes.html">👥 Clientes (CRM)</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link mb-2 rounded" href="dashboard.html?sec=stock-critico">⚠️ Stock Crítico</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link mb-2 rounded" href="notas.html">📝 Notas Emitidas</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link mb-2 rounded" href="guias.html">🚚 Guías de Remisión</a>
+                    </li>
                     <li class="nav-item"><hr class="border-secondary"></li>
-                    <li class="nav-item"><a class="nav-link text-danger" href="#" onclick="logout()">🚪 Cerrar Sesión</a></li>
+                    <li class="nav-item">
+                        <a class="nav-link text-danger" href="#" onclick="logout()">🚪 Cerrar Sesión</a>
+                    </li>
                 </ul>
+                <div class="position-absolute bottom-0 start-0 w-100 p-3 border-top border-secondary bg-dark">
+                    <div class="d-flex align-items-center">
+                        <div class="bg-success rounded-circle me-2" style="width: 10px; height: 10px;"></div>
+                        <span class="small text-white-50" id="nombreUsuarioCajero">Cajero: ...</span>
+                    </div>
+                </div>
             </nav>
 
             <main class="col-md-10 main-content p-4">
@@ -387,6 +327,42 @@
         </div>
     </div>
 
+    <!-- Modal para Emitir Nota de Crédito -->
+    <div class="modal fade" id="modalNotaCredito" tabindex="-1" aria-labelledby="modalNotaCreditoLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content bg-dark text-white border-danger">
+                <div class="modal-header border-secondary">
+                    <h5 class="modal-title text-danger" id="modalNotaCreditoLabel">🚫 Emitir Nota de Crédito (Anular)</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="formNotaCredito">
+                        <input type="hidden" id="notaSaleId">
+                        <input type="hidden" id="notaDocumento">
+                        
+                        <div class="mb-3">
+                            <label class="form-label text-info">Concepto / Tipo de Nota (SUNAT Catálogo 09)</label>
+                            <select id="notaTipo" class="form-select bg-dark text-white border-secondary" required>
+                                <option value="01">01 - Anulación de la Operación</option>
+                                <option value="03">03 - Devolución por Ítem</option>
+                                <option value="05">05 - Descuento Global</option>
+                            </select>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label class="form-label text-info">Sustento / Motivo</label>
+                            <textarea id="notaMotivo" class="form-control bg-dark text-white border-secondary" rows="3" placeholder="Ej: Error en digitación del cliente..." required>Anulación de la Operación</textarea>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer border-secondary">
+                    <button type="button" class="btn btn-outline-light" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-danger px-4" onclick="procesarEmisionNota()">Confirmar Emisión</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
 
     <script src="js/auth-global.js"></script>
 
@@ -398,9 +374,10 @@
 
 
         // Configuración Global de la API
-        const API_BASE_URL = 'https://localhost:7264/api';
+        const API_BASE_URL = '/api';
         // --- VARIABLES GLOBALES ---Instancias de UI y Gráficos
         let miModal;
+        let modalNotaCreditoObj = null;
         let ventasChart = null;
         let rentabilidadChart = null;
         // 1.3 Estado de la Aplicación
@@ -452,6 +429,30 @@
             return await response.json();
         }
 
+        window.filtrarStockCritico = false;
+
+        function aplicarRutaSeccion(sec) {
+            document.querySelectorAll('.sidebar .nav-link').forEach(l => {
+                l.classList.remove('active');
+            });
+            
+            if (sec === 'inventario') {
+                window.filtrarStockCritico = false;
+                mostrarSeccion('inventario');
+                const linkInv = document.querySelector('.sidebar a[href*="sec=inventario"]');
+                if (linkInv) linkInv.classList.add('active');
+            } else if (sec === 'stock-critico') {
+                window.filtrarStockCritico = true;
+                mostrarSeccion('inventario');
+                const linkStock = document.querySelector('.sidebar a[href*="sec=stock-critico"]');
+                if (linkStock) linkStock.classList.add('active');
+            } else {
+                window.filtrarStockCritico = false;
+                mostrarSeccion('dashboard');
+                const linkDash = document.querySelector('.sidebar a[href="dashboard.html"]');
+                if (linkDash) linkDash.classList.add('active');
+            }
+        }
 
         //Funciones de Soporte y Seguridad
         function mostrarSeccion(nombreSeccion) {
@@ -482,15 +483,7 @@
             } else {
                 console.warn(`❌ No se encontró la sección: section-${nombreSeccion}`);
             }
-
-            // 5. Estilo visual de los botones del menú (Opcional pero recomendado)
-            document.querySelectorAll('.nav-link').forEach(link => {
-                link.classList.remove('active', 'text-info');
-            });
-            if (window.event && window.event.currentTarget) {
-                window.event.currentTarget.classList.add('active', 'text-info');
-            }
-        }// YA ESTA!!!!
+        }
         function aplicarSeguridadPorRol() {
             // Recuperamos los datos del usuario (Asegúrate de guardarlos al hacer login)
             const usuarioStr = localStorage.getItem('usuario_data');
@@ -655,6 +648,10 @@
                     const costo = parseFloat(v.precioCosto || 0).toFixed(2);
                     const venta = parseFloat(v.precioVenta || 0).toFixed(2);
                     const stock = v.stockActual || 0;
+
+                    if (window.filtrarStockCritico && stock >= 5) {
+                        return;
+                    }
 
                     tabla.innerHTML += `
                 <tr>
@@ -858,7 +855,7 @@
                 <div class="btn-group">
                     <button class="btn btn-sm btn-outline-info" onclick="reimprimirTicket('${v.id}')" title="Reimprimir">🖨️</button>
                     ${!esAnulado ? `
-                        <button class="btn btn-sm btn-outline-danger" onclick="confirmarAnularVenta('${v.id}', '${v.documento}')" title="Anular">🚫</button>
+                        <button class="btn btn-sm btn-outline-danger" onclick="abrirModalNotaCredito('${v.id}', '${v.documento}')" title="Anular Venta / Emitir Nota">🚫</button>
                     ` : ''}
                 </div>
             </td>
@@ -907,85 +904,71 @@
                 console.error("❌ Error en Top Productos:", e.message);
             }
         }// YA ESTA!!!!
-        async function confirmarAnularVenta(saleId, doc) {
-            const result = await Swal.fire({
-                title: '¿Anular esta venta?',
-                html: `¿Estás seguro de anular el documento <b class="text-info">${doc}</b>?<br><small>El stock regresará al inventario y la venta quedará invalidada.</small>`,
-                icon: 'warning',
-                showCancelButton: true,
-                confirmButtonText: 'Sí, anular',
-                cancelButtonText: 'Cancelar'
-            });
-
-            if (result.isConfirmed) {
-                try {
-                    Swal.showLoading();
-
-                    // Usamos apiFetch para el POST de anulación
-                    await apiFetch(`/Sales/anular/${saleId}`, { method: 'POST' });
-
-                    await Swal.fire({
-                        title: '¡Anulada!',
-                        text: `La venta ${doc} ha sido revertida con éxito.`,
-                        icon: 'success',
-                        timer: 2000,
-                        showConfirmButton: false
-                    });
-
-                    // RECARGA SINCRONIZADA: Actualizamos todo el tablero
-                    await cargarHistorial();
-                    await cargarResumenDashboard();
-
-                    if (typeof cargarGraficoRentabilidad === 'function') await cargarGraficoRentabilidad();
-                    if (typeof cargarGrafico === 'function') await cargarGrafico();
-
-                } catch (e) {
-                    Swal.fire('Error', e.message || 'No se pudo anular la venta.', 'error');
-                }
+        function abrirModalNotaCredito(saleId, doc) {
+            document.getElementById('notaSaleId').value = saleId;
+            document.getElementById('notaDocumento').value = doc;
+            document.getElementById('notaTipo').value = '01'; // Default: Anulación de la Operación
+            document.getElementById('notaMotivo').value = 'Anulación de la Operación'; // Default
+            
+            if (modalNotaCreditoObj) {
+                modalNotaCreditoObj.show();
             }
-        }// YA ESTA!!!!
-        async function reimprimirTicket(saleId) {
-            Swal.showLoading(); // Usamos el loading global
+        }
+
+        async function procesarEmisionNota() {
+            const saleId = document.getElementById('notaSaleId').value;
+            const doc = document.getElementById('notaDocumento').value;
+            const tipoNota = document.getElementById('notaTipo').value;
+            const motivo = document.getElementById('notaMotivo').value.trim();
+
+            if (!motivo) {
+                return Swal.fire('Error', 'El motivo o sustento es obligatorio', 'warning');
+            }
 
             try {
-                const data = await apiFetch(`/Sales/detalle/${saleId}`);
+                Swal.showLoading();
 
-                if (data) {
-                    const { jsPDF } = window.jspdf;
-                    const doc = new jsPDF({ unit: 'mm', format: [80, 160] });
+                // Llamada POST al nuevo controlador de Notas
+                await apiFetch('/Notes/credit-note', {
+                    method: 'POST',
+                    body: {
+                        saleId: saleId,
+                        tipoNota: tipoNota,
+                        motivo: motivo
+                    }
+                });
 
-                    doc.setFontSize(14);
-                    doc.text("GOD FIRST", 40, 10, { align: "center" });
-                    doc.setFontSize(9);
-                    doc.text("REIMPRESIÓN DE COMPROBANTE", 40, 15, { align: "center" });
-                    doc.text("------------------------------------------", 10, 20);
-
-                    doc.setFontSize(8);
-                    doc.text(`TICKET: ${data.comprobante}`, 10, 25);
-                    doc.text(`FECHA ORIGEN: ${data.fecha}`, 10, 30);
-                    doc.text("------------------------------------------", 10, 35);
-
-                    const rows = data.productos.map(p => [p.nombre, p.cantidad, `S/ ${p.subtotal.toFixed(2)}`]);
-                    doc.autoTable({
-                        startY: 38,
-                        head: [['Producto', 'Cant', 'Total']],
-                        body: rows,
-                        theme: 'plain',
-                        styles: { fontSize: 7 }
-                    });
-
-                    const finalY = (doc.lastAutoTable.finalY || 40) + 10;
-                    doc.text(`TOTAL: S/ ${data.total.toFixed(2)}`, 10, finalY);
-                    doc.text("Documento sin valor legal (Copia)", 40, finalY + 10, { align: "center" });
-
-                    window.open(doc.output('bloburl'), '_blank'); // Mejor que descargar directamente
-
-                    Swal.fire('¡Listo!', 'El ticket se ha generado correctamente.', 'success');
+                if (modalNotaCreditoObj) {
+                    modalNotaCreditoObj.hide();
                 }
+
+                await Swal.fire({
+                    title: '¡Nota Emitida!',
+                    text: `La Nota de Crédito para ${doc} ha sido procesada con éxito y el stock fue actualizado.`,
+                    icon: 'success',
+                    timer: 2500,
+                    showConfirmButton: false
+                });
+
+                // Refrescar el historial, productos (stock) y gráficos en el dashboard
+                await cargarHistorial();
+                await cargarResumenDashboard();
+                await cargarProductos();
+
+                if (typeof cargarGraficoRentabilidad === 'function') await cargarGraficoRentabilidad();
             } catch (e) {
-                Swal.fire('Error', 'No se pudo recuperar el detalle de la venta.', 'error');
+                console.error("❌ Error al emitir nota de crédito:", e.message);
+                Swal.fire('Error', e.message || 'No se pudo emitir la Nota de Crédito.', 'error');
             }
-        }// YA ESTA!!!!
+        }
+
+        function reimprimirTicket(saleId) {
+            if (!saleId) {
+                Swal.fire('Error', 'No se encontró el ID de la venta para reimprimir.', 'error');
+                return;
+            }
+            window.open(`/api/Sales/${saleId}/pdf`, '_blank');
+        }
         
         //Módulo Gráficos:
         async function cargarGrafico() {
@@ -1002,6 +985,11 @@
 
                 if (ventasChart) { ventasChart.destroy(); }
 
+                const canvasCtx = ctx.getContext('2d');
+                const gradient = canvasCtx.createLinearGradient(0, 0, 0, 300);
+                gradient.addColorStop(0, 'rgba(56, 189, 248, 0.4)');
+                gradient.addColorStop(1, 'rgba(15, 23, 42, 0)');
+
                 ventasChart = new Chart(ctx, {
                     type: 'line',
                     data: {
@@ -1010,17 +998,21 @@
                             return date.toLocaleDateString('es-PE', { weekday: 'short', day: 'numeric' }).replace('.', '');
                         }),
                         datasets: [{
-                            label: 'Ventas S/',
+                            label: 'Ingresos S/',
                             data: datos.map(d => d.total),
-                            borderColor: '#00d4ff',
-                            backgroundColor: 'rgba(0, 212, 255, 0.1)',
+                            borderColor: '#38bdf8',
+                            backgroundColor: gradient,
                             borderWidth: 3,
                             tension: 0.4,
                             fill: true,
-                            pointBackgroundColor: '#00d4ff',
-                            pointBorderColor: '#121212',
-                            pointBorderWidth: 2,
-                            pointRadius: 5
+                            pointBackgroundColor: '#38bdf8',
+                            pointBorderColor: '#1e293b',
+                            pointBorderWidth: 1.5,
+                            pointRadius: 3,
+                            pointHoverRadius: 6,
+                            pointHoverBackgroundColor: '#ffffff',
+                            pointHoverBorderColor: '#38bdf8',
+                            pointHoverBorderWidth: 2
                         }]
                     },
                     options: {
@@ -1029,10 +1021,10 @@
                         plugins: {
                             legend: { display: false },
                             tooltip: {
-                                backgroundColor: '#1e1e1e',
-                                titleColor: '#00d4ff',
-                                bodyColor: '#fff',
-                                borderColor: '#333',
+                                backgroundColor: '#1e293b',
+                                titleColor: '#38bdf8',
+                                bodyColor: '#f8fafc',
+                                borderColor: '#334155',
                                 borderWidth: 1,
                                 displayColors: false,
                                 callbacks: {
@@ -1043,12 +1035,12 @@
                         scales: {
                             y: {
                                 beginAtZero: true,
-                                grid: { color: 'rgba(255, 255, 255, 0.05)' },
-                                ticks: { color: '#aaa', callback: value => 'S/ ' + value }
+                                grid: { color: 'rgba(248, 250, 252, 0.05)' },
+                                ticks: { color: '#f8fafc', callback: value => 'S/ ' + value }
                             },
                             x: {
                                 grid: { display: false },
-                                ticks: { color: '#aaa' }
+                                ticks: { color: '#f8fafc' }
                             }
                         }
                     }
@@ -1117,41 +1109,52 @@
         }// YA ESTA!!!!
         
 
-        //Eventos y Tiempo Real (SignalR)
-        // Usamos la constante global para la URL base (sin el '/api')
-        const socketUrl = API_BASE_URL.replace('/api', '') + "/salesHub";// YA ESTA PERO FALTA CONFIRMAR
-
-        const connection = new signalR.HubConnectionBuilder()
-            .withUrl(socketUrl)
-            .withAutomaticReconnect() // Reintenta conectar si el servidor se cae
-            .build();// YA ESTA PERO FALTA CONFIRMAR
-
-        // --- ESCUCHADOR DE EVENTOS ---
-        connection.on("UpdateSalesDashboard", async () => {
-            console.log("⚡ Señal recibida: Actualizando Dashboard en tiempo real...");
-
-            // Salud Mental: Usamos 'await' para que las cargas no se atropellen entre sí
+        // Eventos y Tiempo Real (SignalR) - Inicialización Blindada y Desacoplada
+        async function inicializarSignalR() {
             try {
-                // Ejecutamos las funciones que ya actualizamos a apiFetch
-                await cargarResumenDashboard();
-                await cargarProductos();
+                if (typeof signalR === 'undefined') {
+                    console.warn("⚠️ SignalR no está definido. Omitiendo conexión en tiempo real.");
+                    const status = document.getElementById('statusRealTime');
+                    if (status) {
+                        status.innerText = "● Desconectado";
+                        status.classList.replace('bg-success', 'bg-danger');
+                    }
+                    return;
+                }
 
-                // Verificamos si las otras funciones existen antes de llamarlas (Prevención de errores)
-                if (typeof cargarHistorial === 'function') await cargarHistorial();
-                if (typeof cargarTopProductos === 'function') await cargarTopProductos();
+                // Usamos la constante global para la URL base (sin el '/api')
+                const socketUrl = API_BASE_URL.replace('/api', '') + "/salesHub";
 
-                // Para los gráficos, a veces no hace falta 'await' si son solo dibujo
-                if (typeof cargarGrafico === 'function') cargarGrafico();
-                if (typeof cargarGraficoRentabilidad === 'function') cargarGraficoRentabilidad();
+                const connection = new signalR.HubConnectionBuilder()
+                    .withUrl(socketUrl)
+                    .withAutomaticReconnect() // Reintenta conectar si el servidor se cae
+                    .build();
 
-            } catch (e) {
-                console.warn("⚠️ Error al refrescar datos por SignalR:", e.message);
-            }
-        });// YA ESTA PERO FALTA CONFIRMAR
+                // --- ESCUCHADOR DE EVENTOS ---
+                connection.on("UpdateSalesDashboard", async () => {
+                    console.log("⚡ Señal recibida: Actualizando Dashboard en tiempo real...");
 
-        // --- INICIO DE CONEXIÓN ---
-        connection.start()// YA ESTA PERO FALTA CONFIRMAR
-            .then(() => {
+                    // Salud Mental: Usamos 'await' para que las cargas no se atropellen entre sí
+                    try {
+                        // Ejecutamos las funciones que ya actualizamos a apiFetch
+                        await cargarResumenDashboard();
+                        await cargarProductos();
+
+                        // Verificamos si las otras funciones existen antes de llamarlas (Prevención de errores)
+                        if (typeof cargarHistorial === 'function') await cargarHistorial();
+                        if (typeof cargarTopProductos === 'function') await cargarTopProductos();
+
+                        // Para los gráficos, a veces no hace falta 'await' si son solo dibujo
+                        if (typeof cargarGrafico === 'function') cargarGrafico();
+                        if (typeof cargarGraficoRentabilidad === 'function') cargarGraficoRentabilidad();
+
+                    } catch (e) {
+                        console.warn("⚠️ Error al refrescar datos por SignalR:", e.message);
+                    }
+                });
+
+                // --- INICIO DE CONEXIÓN ---
+                await connection.start();
                 const status = document.getElementById('statusRealTime');
                 if (status) {
                     status.innerText = "● En Vivo";
@@ -1159,15 +1162,20 @@
                     status.classList.add('bg-success');
                 }
                 console.log("🚀 SignalR: Conexión establecida y escuchando.");
-            })
-            .catch(err => {
+            } catch (err) {
                 console.error("❌ Error SignalR:", err);
                 const status = document.getElementById('statusRealTime');
                 if (status) {
                     status.innerText = "● Desconectado";
                     status.classList.replace('bg-success', 'bg-danger');
                 }
-            });
+            }
+        }
+
+        // Ejecutar de manera asíncrona no bloqueante
+        inicializarSignalR().catch(err => {
+            console.error("❌ Error crítico en inicializarSignalR:", err);
+        });
 
         // --- 1. INICIALIZACIÓN ---
         document.addEventListener('DOMContentLoaded', async () => {
@@ -1192,6 +1200,36 @@
                 });
             }
 
+            // Inicialización del Modal de Nota de Crédito
+            const modalNotaElement = document.getElementById('modalNotaCredito');
+            if (modalNotaElement) {
+                modalNotaCreditoObj = new bootstrap.Modal(modalNotaElement, {
+                    backdrop: 'static',
+                    keyboard: false
+                });
+
+                modalNotaElement.addEventListener('hidden.bs.modal', () => {
+                    if (document.activeElement instanceof HTMLElement) {
+                        document.activeElement.blur();
+                    }
+                });
+
+                // Cambio dinámico del motivo según el tipo seleccionado
+                const selectTipo = document.getElementById('notaTipo');
+                const txtMotivo = document.getElementById('notaMotivo');
+                if (selectTipo && txtMotivo) {
+                    selectTipo.addEventListener('change', (e) => {
+                        if (e.target.value === '01') {
+                            txtMotivo.value = 'Anulación de la Operación';
+                        } else if (e.target.value === '03') {
+                            txtMotivo.value = 'Devolución por Ítem';
+                        } else if (e.target.value === '05') {
+                            txtMotivo.value = 'Descuento Global';
+                        }
+                    });
+                }
+            }
+
             // 2. Verificación Visual de Recursos (Imágenes)
             if (typeof verificarImagenesAssets === 'function') {
                 verificarImagenesAssets();
@@ -1206,6 +1244,32 @@
                 if (typeof aplicarSeguridadPorRol === 'function') {
                     aplicarSeguridadPorRol();
                 }
+
+                // SPA routing for dashboard sidebar links
+                document.querySelectorAll('.sidebar a').forEach(link => {
+                    const href = link.getAttribute('href');
+                    if (href && (href === 'dashboard.html' || href.startsWith('dashboard.html?'))) {
+                        link.addEventListener('click', (e) => {
+                            e.preventDefault();
+                            const url = new URL(href, window.location.href);
+                            const sec = url.searchParams.get('sec');
+                            aplicarRutaSeccion(sec);
+                            window.history.pushState({}, '', href);
+                        });
+                    }
+                });
+
+                // Parse URL parameters on load
+                const params = new URLSearchParams(window.location.search);
+                const initialSec = params.get('sec');
+                aplicarRutaSeccion(initialSec);
+
+                // Handle popstate for back/forward navigation
+                window.addEventListener('popstate', () => {
+                    const p = new URLSearchParams(window.location.search);
+                    const s = p.get('sec');
+                    aplicarRutaSeccion(s);
+                });
 
                 // 4. CARGA MASIVA EN PARALELO (Máxima Velocidad)
                 // Usamos los nombres de las funciones que ya actualizamos a apiFetch
@@ -1232,7 +1296,7 @@
                 // Si probarConexion falla, el catch nos mandará al login (ya está en esa función)
                 console.error("❌ Error crítico en el arranque del Dashboard:", error.message);
             }
-        });// YA ESTA!!!!
+        });
 
     </script>
 </body>

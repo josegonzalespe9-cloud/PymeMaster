@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PymeMaster - Guías de Remisión</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <link href="css/custom-theme.css" rel="stylesheet">
+</head>
+<body>
+    <div class="container-fluid">
+        <div class="row">
+            <nav class="col-md-2 sidebar p-3 d-none d-md-block">
+                <div class="text-center mb-4">
+                    <div class="logo-container-pro">
+                        <img id="imgLogoSidebar" src="assets/img/logo-godfirst.png" class="logo-image-pro" alt="GOD FIRST" onerror="this.src='https://via.placeholder.com/60?text=GF'">
+                    </div>
+                    <h4 class="fw-bold text-info mt-2">GOD FIRST</h4>
+                    <small class="text-white-50">SISTEMA PYMEMASTER</small>
+                </div>
+                <ul class="nav flex-column">
+                    <li class="nav-item">
+                        <a class="nav-link mb-2 rounded" href="dashboard.html">📊 Dashboard</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link mb-2 rounded" href="ventas.html">🛒 Nueva Venta</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link mb-2 rounded" href="dashboard.html?sec=inventario">📦 Inventario</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link mb-2 rounded" href="clientes.html">👥 Clientes (CRM)</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link mb-2 rounded" href="dashboard.html?sec=stock-critico">⚠️ Stock Crítico</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link mb-2 rounded" href="notas.html">📝 Notas Emitidas</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link active mb-2 rounded" href="#">🚚 Guías de Remisión</a>
+                    </li>
+                    <li class="nav-item"><hr class="border-secondary"></li>
+                    <li class="nav-item">
+                        <a class="nav-link text-danger" href="#" onclick="logout()">🚪 Cerrar Sesión</a>
+                    </li>
+                </ul>
+                <div class="position-absolute bottom-0 start-0 w-100 p-3 border-top border-secondary bg-dark">
+                    <div class="d-flex align-items-center">
+                        <div class="bg-success rounded-circle me-2" style="width: 10px; height: 10px;"></div>
+                        <span class="small text-white-50" id="nombreUsuarioCajero">Cajero: ...</span>
+                    </div>
+                </div>
+            </nav>
+
+            <main class="col-md-10 main-content p-4">
+                <div class="d-flex justify-content-between align-items-center pb-3 mb-4 border-bottom border-secondary">
+                    <div>
+                        <h1 class="h2">Guías de Remisión</h1>
+                        <p class="text-white-50 mb-0">Emisión de Guías de Remisión de Remitente bajo el estándar UBL 2.1 (SUNAT)</p>
+                    </div>
+                </div>
+
+                <div class="row justify-content-center">
+                    <div class="col-md-8">
+                        <div class="card p-4 shadow-lg border-info">
+                            <h5 class="text-info mb-4">🚚 Nueva Guía de Remisión Remitente</h5>
+                            <form id="formGuia">
+                                <div class="row">
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label text-white-50 small">PESO BRUTO TOTAL (KGM)</label>
+                                        <input type="number" step="0.01" id="pesoBruto" class="form-control" placeholder="Ej: 15.50" required>
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label text-white-50 small">MOTIVO DE TRASLADO (Catálogo 20)</label>
+                                        <select id="motivoTraslado" class="form-select" required>
+                                            <option value="01">01 - Venta</option>
+                                            <option value="04">04 - Traslado entre locales de la misma empresa</option>
+                                            <option value="08">08 - Importación</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div class="row">
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label text-white-50 small">MODALIDAD DE TRANSPORTE (Catálogo 18)</label>
+                                        <select id="modalidadTransporte" class="form-select" required>
+                                            <option value="01">01 - Transporte Público</option>
+                                            <option value="02">02 - Transporte Privado</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label text-white-50 small">DNI / RUC DEL TRANSPORTISTA</label>
+                                        <input type="text" id="documentoTransportista" class="form-control" placeholder="Número de documento..." required>
+                                    </div>
+                                </div>
+
+                                <div class="mb-4">
+                                    <label class="form-label text-white-50 small">PLACA DEL VEHÍCULO</label>
+                                    <input type="text" id="placaVehiculo" class="form-control" placeholder="Ej: ABC-123" required>
+                                </div>
+
+                                <div class="d-grid mt-4">
+                                    <button type="submit" class="btn btn-info btn-lg fw-bold text-dark">🚚 Generar y Firmar Guía</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script src="js/auth-global.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const API_BASE_URL = '/api';
+
+        document.getElementById('formGuia').addEventListener('submit', async function(e) {
+            e.preventDefault();
+
+            const data = {
+                pesoBrutoTotal: parseFloat(document.getElementById('pesoBruto').value),
+                motivoTraslado: document.getElementById('motivoTraslado').value,
+                modalidadTransporte: document.getElementById('modalidadTransporte').value,
+                documentoTransportista: document.getElementById('documentoTransportista').value.trim(),
+                placaVehiculo: document.getElementById('placaVehiculo').value.trim().toUpperCase()
+            };
+
+            try {
+                Swal.showLoading();
+
+                // Petición POST a la ruta relativa del API
+                const res = await fetch(`${API_BASE_URL}/Guias`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data),
+                    credentials: 'include'
+                });
+
+                if (res.ok) {
+                    const result = await res.json();
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Guía Generada',
+                        text: result.mensaje || 'La Guía de Remisión ha sido generada y firmada con éxito bajo UBL 2.1.',
+                        background: '#1e1e1e',
+                        color: '#fff'
+                    });
+                    document.getElementById('formGuia').reset();
+                } else {
+                    const errorMsg = await res.text();
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Error de Emisión',
+                        text: errorMsg || 'No se pudo generar la guía.',
+                        background: '#1e1e1e',
+                        color: '#fff'
+                    });
+                }
+            } catch (error) {
+                console.error("Error al emitir guía:", error);
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Error de Red',
+                    text: 'Ocurrió un error de red al intentar conectarse al servidor.',
+                    background: '#1e1e1e',
+                    color: '#fff'
+                });
+            }
+        });
+
+        function logout() { window.location.href = 'login.html'; }
+    </script>
+</body>
+</html>
